@@ -1,0 +1,2 @@
+2026-04-07 23:56:20 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-07 23:56:34 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1

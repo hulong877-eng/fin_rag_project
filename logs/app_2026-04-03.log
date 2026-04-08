@@ -1,0 +1,9 @@
+2026-04-03 00:08:49 | INFO     | app.core.rag_engine:15 - 加载 Embedding 模型: text-embedding-v1
+2026-04-03 00:13:07 | INFO     | app.core.rag_engine:15 - 加载 Embedding 模型: text-embedding-v1
+2026-04-03 00:23:26 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-03 00:24:41 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-03 00:24:49 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-03 00:28:30 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-03 00:28:37 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-03 00:28:38 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-03 00:28:45 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
