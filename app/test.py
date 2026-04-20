@@ -10,3 +10,4 @@ client = LLMClient()
 response = client.generate("你好，请简单介绍一下你自己")
 
 print("回答:", response)
+#fin_rag_project

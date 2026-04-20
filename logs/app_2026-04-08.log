@@ -53,3 +53,7 @@
 2026-04-08 09:06:28 | INFO     | app.core.rag_engine:38 - 正在为 6 个文档块生成向量...
 2026-04-08 09:06:29 | INFO     | app.repository.vector_store:42 - 已添加 6 个文档块
 2026-04-08 09:06:29 | INFO     | app.core.rag_engine:44 - 成功添加 6 个文档块
+2026-04-08 21:18:47 | INFO     | app.repository.vector_store:90 - 已加载 19 个文档块
+2026-04-08 21:18:47 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-08 21:19:00 | INFO     | app.repository.vector_store:90 - 已加载 19 个文档块
+2026-04-08 21:19:00 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1

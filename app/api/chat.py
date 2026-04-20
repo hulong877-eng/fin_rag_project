@@ -40,11 +40,3 @@ async def get_status():
     from app.core.rag_engine import RAGEngine
     rag = RAGEngine()
     return {"count": rag.vector_store.count()}
-
-# @router.get("/health")
-# async def health():
-#     """聊天服务健康检查"""
-#     return {
-#         "status": "ok",
-#         "documents_count": chat_service.get_documents_count()
-#     }
