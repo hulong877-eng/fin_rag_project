@@ -12,7 +12,7 @@ class HealthResponse(BaseModel):
 class QuestionRequest(BaseModel):
     """提问请求"""
     question: str = Field(..., min_length=1, max_length=500)
-    top_k: int = Field(default=3, ge=1, le=10)
+    top_k: int = Field(default=3, ge=1)
 
 
 class SourceInfo(BaseModel):

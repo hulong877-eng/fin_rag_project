@@ -1,4 +1,5 @@
 from typing import List, Dict, Optional
+from app.utils.logger import logger
 import dashscope
 from dashscope import Generation
 from app.config import Config
@@ -106,6 +107,39 @@ class LLMClient:
                 "success": False
             }
     
+    def generate_stream(self, prompt: str, system_prompt: str = None):
+        """流式生成回答 - 返回生成器"""
+        try:
+            messages = []
+            if system_prompt:
+                messages.append({"role": "system", "content": system_prompt})
+            messages.append({"role": "user", "content": prompt})
+            
+            # 使用 call() 方法 + stream=True 参数
+            responses = Generation.call(
+                model=self.model,
+                messages=messages,
+                result_format="message",
+                stream=True,  # 启用流式输出
+            )
+            
+            previous_length = 0  # 记录上一次返回的内容长度
+            
+            for response in responses:
+                if response.status_code == 200:
+                    content = response.output.choices[0].message.content
+                    if content:
+                        # 只返回新增的部分（增量更新）
+                        new_content = content[previous_length:]
+                        if new_content:
+                            yield new_content
+                            previous_length = len(content)
+                else:
+                    yield f"\n错误: {response.message}"
+                    break
+        except Exception as e:
+            logger.error(f"流式生成失败: {e}")
+            yield f"\n抱歉，生成回答时出现错误: {str(e)}"
     def build_rag_prompt(self, question: str, contexts: List[Dict]) -> tuple:
         """构建 RAG 提示词"""
         context_text = "\n\n---\n\n".join([

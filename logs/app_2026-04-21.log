@@ -1,0 +1,52 @@
+2026-04-21 17:18:47 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:18:47 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:18:59 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:18:59 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:21:51 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:21:51 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:21:59 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:21:59 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:27:08 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:27:08 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:27:15 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:27:15 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:27:19 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:27:19 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:27:26 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:27:26 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:27:59 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:27:59 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:28:06 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:28:06 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:32:14 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:32:14 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:32:21 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:32:21 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:32:24 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:32:24 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:32:31 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:32:31 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:32:33 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:32:33 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:32:40 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:32:40 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:37:07 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:37:07 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 17:37:14 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 17:37:14 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 21:07:05 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 21:07:05 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 21:07:13 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 21:07:13 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 21:07:38 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 21:07:38 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 21:07:46 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 21:07:46 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 21:12:28 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 21:12:28 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 21:12:36 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 21:12:36 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 21:13:56 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 21:13:56 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1
+2026-04-21 21:14:04 | INFO     | app.repository.vector_store:90 - 已加载 280 个文档块
+2026-04-21 21:14:04 | INFO     | app.core.rag_engine:15 - 使用 Embedding API: text-embedding-v1

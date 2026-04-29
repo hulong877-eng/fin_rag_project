@@ -1,12 +1,5 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-RAG 系统准确率与响应时间评估脚本
-用法：
-    1. 确保本地 RAG 服务已启动（http://127.0.0.1:8000）
-    2. 修改下方配置（API Key、文档目录等）
-    3. 运行脚本：python evaluate_rag.py
-"""
+
+#RAG 系统准确率与响应时间测试脚本
 
 import os
 import json

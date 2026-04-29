@@ -1,12 +1,13 @@
 import os
 import shutil
-from fastapi import APIRouter, UploadFile, File, HTTPException
-from typing import List
+from fastapi import APIRouter, UploadFile, File, HTTPException, Query
+from typing import List, Optional
 from datetime import datetime
 
 from app.config import Config
 from app.services.document_service import DocumentService
 from app.models.schemas import FileUploadResponse
+from sqlalchemy import select, delete
 
 router = APIRouter(prefix="/api/documents", tags=["文档管理"])
 document_service = DocumentService()
@@ -16,9 +17,12 @@ os.makedirs(Config.UPLOAD_DIR, exist_ok=True)
 
 
 @router.post("/upload", response_model=FileUploadResponse)
-async def upload_document(file: UploadFile = File(...)):
-    """上传文档（支持 PDF、Word、TXT、图片）"""
-    
+async def upload_document(
+    file: UploadFile = File(...),
+    source: Optional[str] = Query(None, description="文档来源，如'上海监管局'"),
+    category: Optional[str] = Query(None, description="文档分类，如'银行类'")
+):
+    """上传文档（支持 PDF、Word、TXT、图片），可指定来源和分类"""
     # 检查文件类型
     file_ext = os.path.splitext(file.filename)[1].lower()
     if file_ext not in Config.ALLOWED_EXTENSIONS:
@@ -28,9 +32,9 @@ async def upload_document(file: UploadFile = File(...)):
         )
     
     # 检查文件大小
-    file.file.seek(0, 2)  # 移动到文件末尾
+    file.file.seek(0, 2)
     file_size = file.file.tell()
-    file.file.seek(0)  # 回到开头
+    file.file.seek(0)
     
     if file_size > Config.MAX_FILE_SIZE:
         raise HTTPException(
@@ -46,10 +50,13 @@ async def upload_document(file: UploadFile = File(...)):
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
     
-    # 处理文档（解析、分割、向量化、存储）
     try:
-        result = await document_service.process_document(file_path, file.filename)
-
+        result = await document_service.process_document(
+            file_path, 
+            file.filename,
+            source=source,
+            category=category
+        )
         
         return FileUploadResponse(
             filename=file.filename,
@@ -60,51 +67,61 @@ async def upload_document(file: UploadFile = File(...)):
         )
         
     except Exception as e:
-        # 处理失败时删除已保存的文件
         os.remove(file_path)
         raise HTTPException(status_code=500, detail=f"文档处理失败: {str(e)}")
 
 
 @router.get("/list")
 async def list_documents():
-    """列出已上传的文档"""
-    documents = []
-    
-    for filename in os.listdir(Config.UPLOAD_DIR):
-        file_path = os.path.join(Config.UPLOAD_DIR, filename)
-        if os.path.isfile(file_path):
-            stat = os.stat(file_path)
-            documents.append({
-                "filename": filename,
-                "size": stat.st_size,
-                "upload_time": datetime.fromtimestamp(stat.st_ctime).isoformat()
-            })
-    
-    return {"documents": documents, "total": len(documents)}
+    from app.database import AsyncSessionLocal
+    from app.models.orm import Document
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(select(Document).order_by(Document.upload_time.desc()))
+        docs = result.scalars().all()
+        return {
+            "documents": [
+                {
+                    "filename": doc.file_name,
+                    "original_name": doc.original_name,
+                    "size": doc.file_size,          # 直接从数据库读取
+                    "upload_time": doc.upload_time.isoformat() if doc.upload_time else None,
+                    "chunks_count": doc.total_chunks
+                }
+                for doc in docs
+            ],
+            "total": len(docs)
+        }
 
 
 @router.delete("/{filename}")
 async def delete_document(filename: str):
-    """删除文档"""
+    """删除文档：同时删除磁盘文件、数据库记录（级联删除 chunks）"""
     file_path = os.path.join(Config.UPLOAD_DIR, filename)
-    
     if not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="文档不存在")
-    
+
+    # 1. 删除磁盘文件
     os.remove(file_path)
-    
+
+    # 2. 从数据库中删除文档记录（级联删除 chunks）
+    from app.database import AsyncSessionLocal
+    from app.models.orm import Document
+    async with AsyncSessionLocal() as db:
+        stmt = delete(Document).where(Document.file_name == filename)
+        await db.execute(stmt)
+        await db.commit()
+
     return {"message": f"文档 {filename} 已删除"}
+
 
 @router.post("/upload-batch")
 async def upload_batch(files: List[UploadFile] = File(...)):
     """批量上传文档（支持同时上传多个文件）"""
-    
     results = []
     success_count = 0
     fail_count = 0
     
     for file in files:
-        # 检查文件类型
         file_ext = os.path.splitext(file.filename)[1].lower()
         if file_ext not in Config.ALLOWED_EXTENSIONS:
             results.append({
@@ -115,7 +132,6 @@ async def upload_batch(files: List[UploadFile] = File(...)):
             fail_count += 1
             continue
         
-        # 检查文件大小
         file.file.seek(0, 2)
         file_size = file.file.tell()
         file.file.seek(0)
@@ -129,17 +145,14 @@ async def upload_batch(files: List[UploadFile] = File(...)):
             fail_count += 1
             continue
         
-        # 保存文件（使用微秒级时间戳避免重名）
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         safe_filename = f"{timestamp}_{file.filename}"
         file_path = os.path.join(Config.UPLOAD_DIR, safe_filename)
         
         try:
-            # 保存文件
             with open(file_path, "wb") as buffer:
                 shutil.copyfileobj(file.file, buffer)
-            
-            # 处理文档
+            # 批量上传暂不支持指定 source/category，可根据需要扩展
             result = await document_service.process_document(file_path, file.filename)
             
             results.append({
@@ -150,7 +163,6 @@ async def upload_batch(files: List[UploadFile] = File(...)):
             success_count += 1
             
         except Exception as e:
-            # 处理失败时删除已保存的文件
             if os.path.exists(file_path):
                 os.remove(file_path)
             results.append({

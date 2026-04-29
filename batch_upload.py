@@ -1,3 +1,6 @@
+
+#用来批量上传测试用的文件
+
 import os
 import requests
 from pathlib import Path
@@ -15,6 +18,7 @@ for file_path in Path(DOCS_DIR).iterdir():
 batch_size = 20
 for i in range(0, len(files_to_upload), batch_size):
     batch = files_to_upload[i:i+batch_size]
+    
     response = requests.post(UPLOAD_URL, files=batch)
     result = response.json()
     print(f"批次 {i//batch_size + 1}: 成功 {result['summary']['success']}, 失败 {result['summary']['failed']}")

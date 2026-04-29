@@ -1,3 +1,5 @@
+
+#通用文件处理
 import os
 from typing import Optional
 from docx import Document as DocxDocument
@@ -5,7 +7,7 @@ import PyPDF2
 from PIL import Image
 import pytesseract
 
-class DocumentProcessor:
+class DocumentProcessor:            #类定义
     """文档处理器 - 支持 PDF、DOCX、TXT、图片（OCR）"""
     
     @staticmethod
@@ -17,7 +19,7 @@ class DocumentProcessor:
             return DocumentProcessor._extract_pdf(file_path)
         elif ext == '.docx':
             return DocumentProcessor._extract_docx(file_path)
-        elif ext == '.doc':   # 新增：提示转换
+        elif ext == '.doc':
             raise ValueError(
                 "不支持旧版 .doc 文件。请用 Microsoft Word 打开该文件，选择“另存为”-> Word 文档 (.docx) 后重新上传。"
             )
@@ -41,9 +43,12 @@ class DocumentProcessor:
     
     @staticmethod
     def _extract_docx(file_path: str) -> str:
-        doc = DocxDocument(file_path)
-        return "\n".join([para.text for para in doc.paragraphs])
-    
+        try:
+            doc = DocxDocument(file_path)
+            return "\n".join([para.text for para in doc.paragraphs])
+        except Exception as e:
+            print(f"DOCX 解析失败: {e}")
+            return ""
     @staticmethod
     def _extract_txt(file_path: str) -> str:
         with open(file_path, 'r', encoding='utf-8') as file:
