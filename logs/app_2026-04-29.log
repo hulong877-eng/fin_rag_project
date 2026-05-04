@@ -5,3 +5,7 @@
 2026-04-29 08:21:53 | INFO     | app.repository.vector_store:39 - 已添加 18 个向量到 FAISS，索引范围 0-17
 2026-04-29 08:21:53 | INFO     | app.core.rag_engine:50 - 成功添加 18 个文档块，FAISS 索引范围: 0~17
 2026-04-29 08:21:53 | INFO     | app.services.document_service:100 - 文档 关于印发《上海市人身保险公司银邮代理渠道分险种费用管控监管指引（试行）》的通知.docx 处理完成，共 18 个块，doc_id=a43755d6-d863-44ee-8729-66a172ab3a22
+2026-04-29 08:57:25 | INFO     | app.core.rag_engine:44 - 正在为 7 个文档块生成向量...
+2026-04-29 08:57:25 | INFO     | app.repository.vector_store:39 - 已添加 7 个向量到 FAISS，索引范围 18-24
+2026-04-29 08:57:25 | INFO     | app.core.rag_engine:50 - 成功添加 7 个文档块，FAISS 索引范围: 18~24
+2026-04-29 08:57:25 | INFO     | app.services.document_service:100 - 文档 关于印发《上海市住宅建设工程质量潜在缺陷保险理赔服务规范》的通知.docx 处理完成，共 7 个块，doc_id=b06c6e94-4aff-4562-be08-a435d6e3a451
