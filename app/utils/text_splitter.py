@@ -1,222 +1,233 @@
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from typing import List, Optional, Callable, Dict, Any
-import logging
+import re
+from typing import List, Dict, Optional, Tuple
+from dataclasses import dataclass
+from enum import Enum
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+class BlockLevel(Enum):
+    CHAPTER = "chapter"
+    SECTION = "section"
+    ARTICLE = "article"
+    CLAUSE_1 = "clause_1"      # 一、
+    CLAUSE_2 = "clause_2"      # （一）
+    CLAUSE_3 = "clause_3"      # 1.
+    CLAUSE_4 = "clause_4"      # (1)
+    SENTENCE = "sentence"
+    DEFINITION = "definition"
 
+@dataclass
+class Block:
+    text: str
+    level: BlockLevel
+    number: Optional[str] = None
+    raw_number: Optional[str] = None
+    start_char: int = 0
+    end_char: int = 0
+    children: List['Block'] = None
 
-class TextSplitter:
+class SmartRegulatorySplitter:
+    """针对监管文书的智能层次化分割器"""
+    
+    # 正则模式（按优先级从高到低）
+    PATTERNS = [
+        # 章
+        (BlockLevel.CHAPTER, r'第[一二三四五六七八九十百零\d]+章'),
+        # 节
+        (BlockLevel.SECTION, r'第[一二三四五六七八九十百零\d]+节'),
+        # 条
+        (BlockLevel.ARTICLE, r'第[一二三四五六七八九十百零\d]+条'),
+        # 中文数字加顿号（一、）
+        (BlockLevel.CLAUSE_1, r'[一二三四五六七八九十百零]+、'),
+        # 括号中文数字（（一））
+        (BlockLevel.CLAUSE_2, r'[（(][一二三四五六七八九十百零]+[）)]'),
+        # 阿拉伯数字加点或顿号（1. 1、）
+        (BlockLevel.CLAUSE_3, r'\d+[、.]'),
+        # 括号阿拉伯数字（(1)）
+        (BlockLevel.CLAUSE_4, r'[（(]\d+[）)]'),
+        # 带圈数字（①）
+        (BlockLevel.CLAUSE_4, r'[①-⑩]'),
+    ]
+    
+    # 定义关键词（用于识别独立的重要定义）
+    DEFINITION_KEYWORDS = ['包括', '是指', '定义为', '含义如下', '指以下']
     
     def __init__(
         self,
-        chunk_size: int = 400,
-        chunk_overlap: int = 50,
-        separators: Optional[List[str]] = None,
-        length_function: Optional[Callable[[str], int]] = None,
-        strip_whitespace: bool = True,
-        validate_chunks: bool = True,
-        enable_logging: bool = False
+        enable_parent_merge: bool = False,
+        max_parent_chars: int = 2000,
+        enable_sub_split: bool = True,
+        definition_min_len: int = 50
     ):
-        default_separators = [
-            "\n\n",
-            "\n",
-            "。", "！", "？", "；", "：",
-            "，", "、",
-            " ",
-            ""
+        self.enable_parent_merge = enable_parent_merge
+        self.max_parent_chars = max_parent_chars
+        self.enable_sub_split = enable_sub_split
+        self.definition_min_len = definition_min_len
+    
+    def _split_by_patterns(self, text: str) -> List[Tuple[BlockLevel, str, int, int]]:
+        """
+        扫描文本，返回所有匹配到的序号块。
+        每个元素: (level, matched_text, start_pos, end_pos)
+        """
+        matches = []
+        for level, pattern in self.PATTERNS:
+            for m in re.finditer(pattern, text):
+                matches.append((level, m.group(), m.start(), m.end()))
+        # 按起始位置排序
+        matches.sort(key=lambda x: x[2])
+        # 去重：如果同一位置有多个匹配（如 "一、" 也被 "一、" 匹配），保留最长的
+        unique = []
+        for i, m in enumerate(matches):
+            if i > 0 and m[2] == matches[i-1][2]:
+                continue
+            unique.append(m)
+        return unique
+    
+    def _split_parent_blocks(self, text: str) -> List[Block]:
+        """切分父块（基于章节/条款）"""
+        matches = self._split_by_patterns(text)
+        if not matches:
+            # 无结构：整个文本作为一个块
+            return [Block(text=text.strip(), level=BlockLevel.SENTENCE)]
+        
+        blocks = []
+        prev_end = 0
+        # 第一个编号之前的内容（可能是标题或前言）
+        if matches[0][2] > 0:
+            prefix = text[:matches[0][2]].strip()
+            if prefix:
+                blocks.append(Block(text=prefix, level=BlockLevel.SENTENCE))
+        
+        for i, (level, num_text, start, end) in enumerate(matches):
+            # 当前块的起始位置是 start
+            next_start = matches[i+1][2] if i+1 < len(matches) else len(text)
+            block_text = text[start:next_start].strip()
+            if block_text:
+                blocks.append(Block(
+                    text=block_text,
+                    level=level,
+                    number=self._extract_number(num_text),
+                    raw_number=num_text,
+                    start_char=start,
+                    end_char=next_start
+                ))
+        return blocks
+    
+    def _extract_number(self, num_text: str) -> str:
+        """从序号文本中提取数字部分，如 '一、' -> '一'，'(1)' -> '1'"""
+        # 去除标点符号和括号
+        cleaned = re.sub(r'[、.]|[（(]|[）)]|章|条|节', '', num_text).strip()
+        # 如果是带圈数字，转换为普通数字
+        if '①' <= cleaned <= '⑩':
+            return str(ord(cleaned) - ord('①') + 1)
+        return cleaned
+    
+    def _split_sub_blocks(self, parent_block: Block) -> List[Block]:
+        """对父块内部按三级要点切分子块，若失败则按句子切分"""
+        text = parent_block.text
+        # 先尝试按更低一级的序号切分
+        sub_patterns = [
+            (BlockLevel.CLAUSE_1, r'[一二三四五六七八九十百零]+、'),
+            (BlockLevel.CLAUSE_2, r'[（(][一二三四五六七八九十百零]+[）)]'),
+            (BlockLevel.CLAUSE_3, r'\d+[、.]'),
+            (BlockLevel.CLAUSE_4, r'[（(]\d+[）)]'),
         ]
+        matches = []
+        for level, pattern in sub_patterns:
+            for m in re.finditer(pattern, text):
+                matches.append((level, m.group(), m.start(), m.end()))
+        matches.sort(key=lambda x: x[2])
         
-        self.chunk_size = chunk_size
-        self.chunk_overlap = chunk_overlap
-        self.separators = separators or default_separators
-        self.length_function = length_function or len
-        self.strip_whitespace = strip_whitespace
-        self.validate_chunks = validate_chunks
-        self.enable_logging = enable_logging
-        
-        self._validate_params()
-        
-        self.splitter = RecursiveCharacterTextSplitter(
-            chunk_size=chunk_size,
-            chunk_overlap=chunk_overlap,
-            separators=self.separators,
-            length_function=self.length_function,
-            keep_separator=True,
-        )
-        
-        if self.enable_logging:
-            logger.info(f"初始化分割器: chunk_size={chunk_size}, overlap={chunk_overlap}")
+        if matches:
+            sub_blocks = []
+            prev_end = 0
+            for i, (level, num_text, start, end) in enumerate(matches):
+                if start > prev_end:
+                    prefix = text[prev_end:start].strip()
+                    if prefix:
+                        # 检查是否为重要定义
+                        if self._is_definition(prefix):
+                            sub_blocks.append(Block(text=prefix, level=BlockLevel.DEFINITION))
+                        else:
+                            sub_blocks.append(Block(text=prefix, level=BlockLevel.SENTENCE))
+                next_start = matches[i+1][2] if i+1 < len(matches) else len(text)
+                block_text = text[start:next_start].strip()
+                if block_text:
+                    sub_blocks.append(Block(
+                        text=block_text,
+                        level=level,
+                        number=self._extract_number(num_text),
+                        raw_number=num_text,
+                        start_char=start,
+                        end_char=next_start
+                    ))
+                prev_end = next_start
+            if prev_end < len(text):
+                tail = text[prev_end:].strip()
+                if tail:
+                    sub_blocks.append(Block(text=tail, level=BlockLevel.SENTENCE))
+            return sub_blocks
+        else:
+            # 没有序号，按句子切分
+            return self._split_by_sentences(parent_block)
     
-    def _validate_params(self):
-        if self.chunk_size <= 0:
-            raise ValueError(f"chunk_size 必须大于0，当前值: {self.chunk_size}")
-        
-        if self.chunk_overlap < 0:
-            raise ValueError(f"chunk_overlap 不能为负数，当前值: {self.chunk_overlap}")
-        
-        if self.chunk_overlap >= self.chunk_size:
-            raise ValueError(
-                f"chunk_overlap ({self.chunk_overlap}) 不能大于或等于 "
-                f"chunk_size ({self.chunk_size})"
-            )
-        
-        if not self.separators:
-            raise ValueError("separators 不能为空列表")
+    def _split_by_sentences(self, block: Block) -> List[Block]:
+        """按句子切分文本"""
+        sentences = re.split(r'(?<=[。！？])\s*', block.text)
+        sentence_blocks = []
+        for sent in sentences:
+            if sent.strip():
+                sentence_blocks.append(Block(text=sent.strip(), level=BlockLevel.SENTENCE))
+        return sentence_blocks
     
-    def split_text(self, text: str) -> List[str]:
-        if not text or not isinstance(text, str):
-            if self.enable_logging:
-                logger.warning("输入文本为空或类型错误")
-            return []
-        
-        text = text.strip()
-        if not text:
-            return []
-        
-        original_length = self.length_function(text)
-        
-        if original_length <= self.chunk_size:
-            if self.strip_whitespace:
-                text = text.strip()
-            return [text] if text else []
-        
-        try:
-            chunks = self.splitter.split_text(text)
-        except Exception as e:
-            logger.error(f"分割文本时发生错误: {e}")
-            chunks = self._fallback_split(text)
-        
-        if self.strip_whitespace:
-            chunks = [chunk.strip() for chunk in chunks if chunk.strip()]
-        
-        if self.validate_chunks:
-            chunks = self._validate_and_fix(chunks)
-        
-        if self.enable_logging:
-            logger.info(
-                f"分割完成: {len(chunks)} 个块 | "
-                f"原文本长度: {original_length} | "
-                f"平均块大小: {sum(self.length_function(c) for c in chunks) / len(chunks):.1f}"
-            )
-        
-        return chunks
+    def _is_definition(self, text: str) -> bool:
+        """判断是否为一个重要的定义块（无编号但包含定义关键词的长句）"""
+        if len(text) < self.definition_min_len:
+            return False
+        return any(kw in text for kw in self.DEFINITION_KEYWORDS)
     
-    def _fallback_split(self, text: str) -> List[str]:
-        chunks = []
-        start = 0
-        text_length = self.length_function(text)
-        
-        while start < text_length:
-            end = min(start + self.chunk_size, text_length)
-            chunk = text[start:end]
-            chunks.append(chunk)
-            start = end - self.chunk_overlap
-        
-        return chunks
-    
-    def _validate_and_fix(self, chunks: List[str]) -> List[str]:
-        if not chunks:
-            return chunks
-        
-        validated = []
-        max_allowed = self.chunk_size + self.chunk_overlap
-        
-        for i, chunk in enumerate(chunks):
-            chunk_len = self.length_function(chunk)
-            
-            if chunk_len > max_allowed:
-                if self.enable_logging:
-                    logger.warning(
-                        f"块 {i} 长度 ({chunk_len}) 超过限制 ({max_allowed})，"
-                        f"将进行二次分割"
-                    )
-                sub_chunks = self._fallback_split(chunk)
-                validated.extend(sub_chunks)
+    def _merge_small_parents(self, blocks: List[Block]) -> List[Block]:
+        """合并过小的父块（已默认关闭）"""
+        if not self.enable_parent_merge:
+            return blocks
+        merged = []
+        current = None
+        for blk in blocks:
+            if current is None:
+                current = blk
+            elif len(current.text) + len(blk.text) <= self.max_parent_chars:
+                current.text += "\n" + blk.text
+                current.end_char = blk.end_char
+                current.level = BlockLevel.SENTENCE  # 合并后降级为普通块
+                current.number = None
             else:
-                validated.append(chunk)
-        
-        return validated
+                merged.append(current)
+                current = blk
+        if current:
+            merged.append(current)
+        return merged
     
-    def split_with_metadata(self, text: str) -> List[Dict[str, Any]]:
-        chunks = self.split_text(text)
-        result = []
-        char_position = 0
-        
-        for i, chunk in enumerate(chunks):
-            start_pos = text.find(chunk, char_position)
-            if start_pos == -1:
-                start_pos = char_position
-            
-            end_pos = start_pos + self.length_function(chunk)
-            char_position = end_pos - self.chunk_overlap if i < len(chunks) - 1 else end_pos
-            
-            result.append({
-                "index": i,
-                "text": chunk,
-                "length": self.length_function(chunk),
-                "start_pos": start_pos,
-                "end_pos": end_pos,
-                "is_last": i == len(chunks) - 1
-            })
-        
-        return result
-    
-    def get_stats(self, text: str) -> Dict[str, Any]:
-        if not text:
-            return {"error": "文本为空"}
-        
-        chunks = self.split_text(text)
-        
-        lengths = [self.length_function(chunk) for chunk in chunks]
-        
-        return {
-            "total_chunks": len(chunks),
-            "total_characters": self.length_function(text),
-            "avg_chunk_size": sum(lengths) / len(lengths) if lengths else 0,
-            "min_chunk_size": min(lengths) if lengths else 0,
-            "max_chunk_size": max(lengths) if lengths else 0,
-            "chunk_size_std": self._std_deviation(lengths),
-            "original_chars": len(text),
-            "effective_chars": sum(lengths),
+    def split(self, text: str) -> Dict[str, List[Block]]:
+        """
+        主分割方法，返回:
+        {
+            "parents": [Block, ...],
+            "children": [Block, ...]   # 每个子块关联到其父块
         }
-    
-    @staticmethod
-    def _std_deviation(values: List[float]) -> float:
-        if len(values) <= 1:
-            return 0.0
-        mean = sum(values) / len(values)
-        variance = sum((x - mean) ** 2 for x in values) / len(values)
-        return variance ** 0.5
-    
-    def batch_split(self, texts: List[str]) -> List[List[str]]:
-        return [self.split_text(text) for text in texts]
-
-
-if __name__ == "__main__":
-    splitter = TextSplitter(
-        chunk_size=200,
-        chunk_overlap=20,
-        enable_logging=True
-    )
-    
-    test_text = """
-    这是第一段内容。这里包含一些详细的描述信息。
-    
-    这是第二段内容。这里还有更多内容需要处理。
-    这句话会在合适的位置被分割。
-    """
-    
-    chunks = splitter.split_text(test_text)
-    print(f"分割成 {len(chunks)} 块")
-    for i, chunk in enumerate(chunks):
-        print(f"块 {i}: {chunk[:50]}...")
-    
-    chunks_with_meta = splitter.split_with_metadata(test_text)
-    print(f"\n第一个块的信息: {chunks_with_meta[0]}")
-    
-    stats = splitter.get_stats(test_text)
-    print(f"\n统计信息: {stats}")
-    
-    batch_texts = ["文本1", "文本2"]
-    batch_results = splitter.batch_split(batch_texts)
+        """
+        if not text:
+            return {"parents": [], "children": []}
+        
+        # 1. 切分父块
+        parents = self._split_parent_blocks(text)
+        parents = self._merge_small_parents(parents)
+        
+        # 2. 切分子块
+        all_children = []
+        for p in parents:
+            if self.enable_sub_split and p.level != BlockLevel.SENTENCE:
+                children = self._split_sub_blocks(p)
+            else:
+                children = self._split_by_sentences(p)
+            p.children = children
+            all_children.extend(children)
+        
+        return {"parents": parents, "children": all_children}

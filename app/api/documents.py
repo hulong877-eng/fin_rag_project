@@ -61,9 +61,9 @@ async def upload_document(
         return FileUploadResponse(
             filename=file.filename,
             file_type=file_ext[1:],
-            chunks_count=result["chunks_count"],
+            chunks_count=result.get("total_chunks", 0),
             status="success",
-            message=f"文档处理成功，共 {result['chunks_count']} 个文本块"
+            message=f"文档处理成功，共 {result.get('total_chunks', 0)} 个文本块"
         )
         
     except Exception as e:
@@ -158,7 +158,7 @@ async def upload_batch(files: List[UploadFile] = File(...)):
             results.append({
                 "filename": file.filename,
                 "status": "success",
-                "chunks_count": result["chunks_count"]
+                "chunks_count": result.get("total_chunks", 0)
             })
             success_count += 1
             

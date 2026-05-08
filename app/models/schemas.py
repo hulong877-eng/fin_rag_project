@@ -2,11 +2,6 @@ from pydantic import BaseModel, Field
 from typing import List, Optional
 from datetime import datetime
 
-class HealthResponse(BaseModel):
-    """健康检查响应"""
-    status: str
-    version: str
-    timestamp: datetime
 
 
 class QuestionRequest(BaseModel):

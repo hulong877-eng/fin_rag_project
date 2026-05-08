@@ -4,7 +4,7 @@ import dashscope
 from dashscope import Generation
 from app.config import Config
 import os
-import traceback  # 确保导入
+import traceback
 
 
 class LLMClient:
@@ -147,18 +147,18 @@ class LLMClient:
             for i, ctx in enumerate(contexts)
         ])
         
+        # 优化后的系统提示词：去掉了标注来源的要求，并整理了缩进
         system_prompt = """你是金融制度专家。请基于提供的资料回答问题。
 要求：
 1. 答案必须基于资料内容
 2. 如果资料中没有相关信息，请明确说明
-3. 答案要简洁、准确
-4. 最后标注答案来源"""
-        
+3. 答案要简洁、准确"""
+                
         prompt = f"""资料：
 {context_text}
 
 问题：{question}
 
 答案："""
-        
+                
         return prompt, system_prompt

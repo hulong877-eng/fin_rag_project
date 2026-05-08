@@ -1,4 +1,5 @@
 from typing import List, Dict, Optional
+import time  # 1. 导入 time 模块用于控制请求间隔
 import dashscope
 from dashscope import TextEmbedding
 from app.repository.vector_store import VectorStore
@@ -15,28 +16,42 @@ class RAGEngine:
         logger.info(f"使用 Embedding API: {self.embedding_model}")
     
     def _get_embeddings(self, texts: List[str]) -> List[List[float]]:
-        """调用阿里云 Embedding API 获取向量"""
-        try:
-            resp = TextEmbedding.call(
-                model=self.embedding_model,
-                input=texts,
-                text_type="document"  # 对文档块使用 document 类型
-            )
-            if resp.status_code == 200:
-                return [item['embedding'] for item in resp.output['embeddings']]
-            else:
-                raise Exception(f"API Error: {resp.code} - {resp.message}")
-        except Exception as e:
-            logger.error(f"Embedding API 调用失败: {e}")
-            raise
+        """分批调用阿里云 Embedding API，每批不超过 25 条"""
+        batch_size = 25
+        all_embeddings = []
+        
+        # 计算总批次，方便打印进度
+        total_batches = (len(texts) + batch_size - 1) // batch_size
+        
+        for i in range(0, len(texts), batch_size):
+            batch = texts[i:i+batch_size]
+            current_batch_num = i // batch_size + 1
+            logger.info(f"正在向量化第 {current_batch_num}/{total_batches} 批数据，包含 {len(batch)} 个文本块...")
+            
+            try:
+                resp = TextEmbedding.call(
+                    model=self.embedding_model,
+                    input=batch,
+                    text_type="document"
+                )
+                if resp.status_code == 200:
+                    all_embeddings.extend([item['embedding'] for item in resp.output['embeddings']])
+                else:
+                    raise Exception(f"API Error: {resp.code} - {resp.message}")
+                
+                # 2. 增加短暂休眠，防止触发阿里云 API 的 QPS 限流（429 错误）
+                if i + batch_size < len(texts):  # 最后一批不需要休眠
+                    time.sleep(0.2)
+                    
+            except Exception as e:
+                logger.error(f"Embedding API 调用失败: {e}")
+                raise
+                
+        return all_embeddings
     
     def add_documents_with_ids(self, chunks: List[str], chunk_ids: List[str], doc_id: str) -> List[int]:
         """
         添加文档块到知识库，返回每个 chunk 对应的 FAISS 索引（faiss_index）
-        :param chunks: 文本块列表
-        :param chunk_ids: 每个文本块在数据库中的 UUID（与 chunks 一一对应）
-        :param doc_id: 所属文档的 UUID
-        :return: 分配的 faiss_index 列表，顺序与 chunks 一致
         """
         if not chunks:
             return []
@@ -52,11 +67,7 @@ class RAGEngine:
     
     def retrieve(self, query: str, top_k: int = Config.TOP_K, filter_doc_ids: Optional[set] = None) -> List[Dict]:
         """
-        检索相关文档，返回结构：
-        [{"faiss_index": int, "score": float}, ...]
-        :param query: 用户问题
-        :param top_k: 返回的最大数量
-        :param filter_doc_ids: 可选，限制检索结果的 doc_id 集合，用于按来源/分类过滤
+        检索相关文档
         """
         if self.vector_store.count() == 0:
             return []

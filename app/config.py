@@ -28,11 +28,14 @@ class Config:
     CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 500))
     CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", 50))
     TOP_K = int(os.getenv("TOP_K", 3))
+    BM25_RRF_K = int(os.getenv("BM25_RRF_K", 60))
+    MIN_RRF_SCORE = float(os.getenv("MIN_RRF_SCORE", 0.03))
     
     # 文件上传配置
     UPLOAD_DIR = os.getenv("UPLOAD_DIR", "./uploads")          
     MAX_FILE_SIZE = 10 * 1024 * 1024  # 限制单个文件最大10MB！
     ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".png", ".jpg", ".jpeg"}
+    BM25_INDEX_PATH = os.getenv("BM25_INDEX_PATH", "./data/bm25_index.pkl")
     
     # PostgreSQL 配置
     DB_HOST = os.getenv("DB_HOST", "localhost")

@@ -1,0 +1,100 @@
+2026-05-07 16:08:44 | INFO     | app.repository.vector_store:88 - 已加载 FAISS 索引，共 1497 条向量
+2026-05-07 16:08:44 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-07 16:08:44 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-07 16:08:45 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-07 16:08:45 | INFO     | app.main:29 - BM25 索引从磁盘加载成功
+2026-05-07 16:09:20 | INFO     | app.repository.vector_store:88 - 已加载 FAISS 索引，共 1497 条向量
+2026-05-07 16:09:20 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-07 16:09:20 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-07 16:09:20 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-07 16:09:20 | INFO     | app.main:29 - BM25 索引从磁盘加载成功
+2026-05-07 16:09:31 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-07 16:09:32 | WARNING  | app.services.chat_service:135 - 候选子块 0224fc0e-ca81-4b25-b173-e2a7fa678bf3 未在数据库中查到，跳过
+2026-05-07 16:09:43 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-07 16:09:43 | WARNING  | app.services.chat_service:135 - 候选子块 cb951f78-3cc3-4624-b605-b27a3e505c6f 未在数据库中查到，跳过
+2026-05-07 16:11:25 | INFO     | app.repository.vector_store:88 - 已加载 FAISS 索引，共 1497 条向量
+2026-05-07 16:11:25 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-07 16:11:25 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-07 16:11:25 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-07 16:11:25 | INFO     | app.main:29 - BM25 索引从磁盘加载成功
+2026-05-07 16:12:50 | INFO     | app.repository.vector_store:88 - 已加载 FAISS 索引，共 1497 条向量
+2026-05-07 16:12:50 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-07 16:12:50 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-07 16:12:51 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-07 16:12:51 | INFO     | app.main:29 - BM25 索引从磁盘加载成功
+2026-05-07 16:16:55 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-07 16:16:56 | WARNING  | app.services.chat_service:135 - 候选子块 0224fc0e-ca81-4b25-b173-e2a7fa678bf3 未在数据库中查到，跳过
+2026-05-07 16:16:56 | WARNING  | app.services.chat_service:135 - 候选子块 04014144-0b92-47b9-ab2e-3d00d1f74ac8 未在数据库中查到，跳过
+2026-05-07 19:47:04 | INFO     | app.repository.vector_store:88 - 已加载 FAISS 索引，共 1497 条向量
+2026-05-07 19:47:04 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-07 19:47:04 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-07 19:47:04 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-07 19:47:04 | INFO     | app.main:29 - BM25 索引从磁盘加载成功
+2026-05-07 19:48:07 | INFO     | app.repository.vector_store:88 - 已加载 FAISS 索引，共 1497 条向量
+2026-05-07 19:48:07 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-07 19:48:07 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-07 19:48:08 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-07 19:48:08 | INFO     | app.main:29 - BM25 索引从磁盘加载成功
+2026-05-07 19:48:57 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-07 19:49:06 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-07 19:49:06 | WARNING  | app.services.chat_service:135 - 候选子块 44a37c34-6626-4f0b-bdeb-85c7c67170d0 未在数据库中查到，跳过
+2026-05-07 19:49:18 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-07 19:49:18 | WARNING  | app.services.chat_service:135 - 候选子块 44a37c34-6626-4f0b-bdeb-85c7c67170d0 未在数据库中查到，跳过
+2026-05-07 19:49:18 | WARNING  | app.services.chat_service:135 - 候选子块 0aad0109-73c3-46cd-8cc4-ca4ceae80e70 未在数据库中查到，跳过
+2026-05-07 19:49:18 | WARNING  | app.services.chat_service:135 - 候选子块 62305cee-c543-48b5-a3ce-2c889e42557d 未在数据库中查到，跳过
+2026-05-07 19:49:47 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-07 19:49:47 | WARNING  | app.services.chat_service:135 - 候选子块 44a37c34-6626-4f0b-bdeb-85c7c67170d0 未在数据库中查到，跳过
+2026-05-07 19:49:47 | WARNING  | app.services.chat_service:135 - 候选子块 0aad0109-73c3-46cd-8cc4-ca4ceae80e70 未在数据库中查到，跳过
+2026-05-07 19:49:47 | WARNING  | app.services.chat_service:135 - 候选子块 62305cee-c543-48b5-a3ce-2c889e42557d 未在数据库中查到，跳过
+2026-05-07 19:49:47 | WARNING  | app.services.chat_service:135 - 候选子块 deadd3d9-938f-4ae4-a716-a6da937889c7 未在数据库中查到，跳过
+2026-05-07 20:07:27 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-07 20:07:34 | WARNING  | app.services.chat_service:135 - 候选子块 44a37c34-6626-4f0b-bdeb-85c7c67170d0 未在数据库中查到，跳过
+2026-05-07 20:07:34 | WARNING  | app.services.chat_service:135 - 候选子块 0aad0109-73c3-46cd-8cc4-ca4ceae80e70 未在数据库中查到，跳过
+2026-05-07 20:07:34 | WARNING  | app.services.chat_service:135 - 候选子块 62305cee-c543-48b5-a3ce-2c889e42557d 未在数据库中查到，跳过
+2026-05-07 20:07:34 | WARNING  | app.services.chat_service:135 - 候选子块 deadd3d9-938f-4ae4-a716-a6da937889c7 未在数据库中查到，跳过
+2026-05-07 20:07:34 | WARNING  | app.services.chat_service:135 - 候选子块 dc52d7d8-e023-467a-b5f3-b43542b98044 未在数据库中查到，跳过
+2026-05-07 20:07:34 | WARNING  | app.services.chat_service:135 - 候选子块 2346a2f5-ac41-4ab1-8d41-b44184428cc8 未在数据库中查到，跳过
+2026-05-07 20:07:34 | WARNING  | app.services.chat_service:135 - 候选子块 6b423e8e-8541-4af3-adbe-14fc51cc733a 未在数据库中查到，跳过
+2026-05-07 20:07:34 | WARNING  | app.services.chat_service:135 - 候选子块 1be7ad12-0157-4b07-ba1f-20489e81c118 未在数据库中查到，跳过
+2026-05-07 20:08:47 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-07 20:08:47 | WARNING  | app.services.chat_service:135 - 候选子块 44a37c34-6626-4f0b-bdeb-85c7c67170d0 未在数据库中查到，跳过
+2026-05-07 20:08:47 | WARNING  | app.services.chat_service:135 - 候选子块 0aad0109-73c3-46cd-8cc4-ca4ceae80e70 未在数据库中查到，跳过
+2026-05-07 20:08:47 | WARNING  | app.services.chat_service:135 - 候选子块 62305cee-c543-48b5-a3ce-2c889e42557d 未在数据库中查到，跳过
+2026-05-07 20:08:47 | WARNING  | app.services.chat_service:135 - 候选子块 deadd3d9-938f-4ae4-a716-a6da937889c7 未在数据库中查到，跳过
+2026-05-07 20:08:47 | WARNING  | app.services.chat_service:135 - 候选子块 dc52d7d8-e023-467a-b5f3-b43542b98044 未在数据库中查到，跳过
+2026-05-07 20:08:59 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-07 20:08:59 | WARNING  | app.services.chat_service:135 - 候选子块 44a37c34-6626-4f0b-bdeb-85c7c67170d0 未在数据库中查到，跳过
+2026-05-07 20:08:59 | WARNING  | app.services.chat_service:135 - 候选子块 0aad0109-73c3-46cd-8cc4-ca4ceae80e70 未在数据库中查到，跳过
+2026-05-07 20:08:59 | WARNING  | app.services.chat_service:135 - 候选子块 62305cee-c543-48b5-a3ce-2c889e42557d 未在数据库中查到，跳过
+2026-05-07 20:08:59 | WARNING  | app.services.chat_service:135 - 候选子块 deadd3d9-938f-4ae4-a716-a6da937889c7 未在数据库中查到，跳过
+2026-05-07 20:08:59 | WARNING  | app.services.chat_service:135 - 候选子块 dc52d7d8-e023-467a-b5f3-b43542b98044 未在数据库中查到，跳过
+2026-05-07 20:08:59 | WARNING  | app.services.chat_service:135 - 候选子块 2346a2f5-ac41-4ab1-8d41-b44184428cc8 未在数据库中查到，跳过
+2026-05-07 20:08:59 | WARNING  | app.services.chat_service:135 - 候选子块 6b423e8e-8541-4af3-adbe-14fc51cc733a 未在数据库中查到，跳过
+2026-05-07 20:09:12 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-07 20:09:12 | WARNING  | app.services.chat_service:135 - 候选子块 44a37c34-6626-4f0b-bdeb-85c7c67170d0 未在数据库中查到，跳过
+2026-05-07 20:09:12 | WARNING  | app.services.chat_service:135 - 候选子块 0aad0109-73c3-46cd-8cc4-ca4ceae80e70 未在数据库中查到，跳过
+2026-05-07 20:09:12 | WARNING  | app.services.chat_service:135 - 候选子块 62305cee-c543-48b5-a3ce-2c889e42557d 未在数据库中查到，跳过
+2026-05-07 20:09:12 | WARNING  | app.services.chat_service:135 - 候选子块 deadd3d9-938f-4ae4-a716-a6da937889c7 未在数据库中查到，跳过
+2026-05-07 20:09:12 | WARNING  | app.services.chat_service:135 - 候选子块 dc52d7d8-e023-467a-b5f3-b43542b98044 未在数据库中查到，跳过
+2026-05-07 20:09:12 | WARNING  | app.services.chat_service:135 - 候选子块 2346a2f5-ac41-4ab1-8d41-b44184428cc8 未在数据库中查到，跳过
+2026-05-07 20:09:22 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-07 20:09:22 | WARNING  | app.services.chat_service:135 - 候选子块 44a37c34-6626-4f0b-bdeb-85c7c67170d0 未在数据库中查到，跳过
+2026-05-07 20:09:22 | WARNING  | app.services.chat_service:135 - 候选子块 0aad0109-73c3-46cd-8cc4-ca4ceae80e70 未在数据库中查到，跳过
+2026-05-07 20:09:22 | WARNING  | app.services.chat_service:135 - 候选子块 62305cee-c543-48b5-a3ce-2c889e42557d 未在数据库中查到，跳过
+2026-05-07 20:09:22 | WARNING  | app.services.chat_service:135 - 候选子块 deadd3d9-938f-4ae4-a716-a6da937889c7 未在数据库中查到，跳过
+2026-05-07 20:09:22 | WARNING  | app.services.chat_service:135 - 候选子块 dc52d7d8-e023-467a-b5f3-b43542b98044 未在数据库中查到，跳过
+2026-05-07 20:09:22 | WARNING  | app.services.chat_service:135 - 候选子块 2346a2f5-ac41-4ab1-8d41-b44184428cc8 未在数据库中查到，跳过
+2026-05-07 20:10:18 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-07 20:10:18 | WARNING  | app.services.chat_service:135 - 候选子块 44a37c34-6626-4f0b-bdeb-85c7c67170d0 未在数据库中查到，跳过
+2026-05-07 20:10:18 | WARNING  | app.services.chat_service:135 - 候选子块 0aad0109-73c3-46cd-8cc4-ca4ceae80e70 未在数据库中查到，跳过
+2026-05-07 20:10:18 | WARNING  | app.services.chat_service:135 - 候选子块 62305cee-c543-48b5-a3ce-2c889e42557d 未在数据库中查到，跳过
+2026-05-07 20:10:18 | WARNING  | app.services.chat_service:135 - 候选子块 deadd3d9-938f-4ae4-a716-a6da937889c7 未在数据库中查到，跳过
+2026-05-07 20:10:18 | WARNING  | app.services.chat_service:135 - 候选子块 dc52d7d8-e023-467a-b5f3-b43542b98044 未在数据库中查到，跳过
+2026-05-07 20:10:42 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-07 20:10:42 | WARNING  | app.services.chat_service:135 - 候选子块 44a37c34-6626-4f0b-bdeb-85c7c67170d0 未在数据库中查到，跳过
+2026-05-07 20:10:42 | WARNING  | app.services.chat_service:135 - 候选子块 0aad0109-73c3-46cd-8cc4-ca4ceae80e70 未在数据库中查到，跳过
+2026-05-07 20:10:42 | WARNING  | app.services.chat_service:135 - 候选子块 62305cee-c543-48b5-a3ce-2c889e42557d 未在数据库中查到，跳过
+2026-05-07 20:10:42 | WARNING  | app.services.chat_service:135 - 候选子块 deadd3d9-938f-4ae4-a716-a6da937889c7 未在数据库中查到，跳过
+2026-05-07 20:10:42 | WARNING  | app.services.chat_service:135 - 候选子块 dc52d7d8-e023-467a-b5f3-b43542b98044 未在数据库中查到，跳过
+2026-05-07 20:10:42 | WARNING  | app.services.chat_service:135 - 候选子块 2346a2f5-ac41-4ab1-8d41-b44184428cc8 未在数据库中查到，跳过
+2026-05-07 20:10:42 | WARNING  | app.services.chat_service:135 - 候选子块 6b423e8e-8541-4af3-adbe-14fc51cc733a 未在数据库中查到，跳过

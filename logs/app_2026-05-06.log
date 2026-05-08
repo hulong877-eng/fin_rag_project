@@ -1,0 +1,10 @@
+2026-05-06 09:16:37 | INFO     | app.repository.vector_store:88 - 已加载 FAISS 索引，共 1497 条向量
+2026-05-06 09:16:37 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-06 09:16:38 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-06 09:16:38 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-06 09:16:38 | INFO     | app.main:29 - BM25 索引从磁盘加载成功
+2026-05-06 09:30:05 | INFO     | app.repository.vector_store:88 - 已加载 FAISS 索引，共 1497 条向量
+2026-05-06 09:30:05 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-06 09:30:06 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-06 09:30:06 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-06 09:30:06 | INFO     | app.main:29 - BM25 索引从磁盘加载成功
