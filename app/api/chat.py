@@ -10,7 +10,6 @@ router = APIRouter(prefix="/api/chat", tags=["聊天"])
 chat_service = ChatService()
 
 #这是暴露给使用者的接口，用于问答
-
 @router.post("/ask", response_model=QuestionResponse)
 async def ask_question(request: QuestionRequest):
     start_time = time.time()

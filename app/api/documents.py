@@ -67,12 +67,15 @@ async def upload_document(
         )
         
     except Exception as e:
-        os.remove(file_path)
+        # 处理失败时清理已保存的文件
+        if os.path.exists(file_path):
+            os.remove(file_path)
         raise HTTPException(status_code=500, detail=f"文档处理失败: {str(e)}")
 
 
 @router.get("/list")
 async def list_documents():
+    """获取所有文档列表"""
     from app.database import AsyncSessionLocal
     from app.models.orm import Document
     async with AsyncSessionLocal() as db:
@@ -81,9 +84,10 @@ async def list_documents():
         return {
             "documents": [
                 {
+                    "id": str(doc.id),
                     "filename": doc.file_name,
                     "original_name": doc.original_name,
-                    "size": doc.file_size,          # 直接从数据库读取
+                    "size": doc.file_size,
                     "upload_time": doc.upload_time.isoformat() if doc.upload_time else None,
                     "chunks_count": doc.total_chunks
                 }
@@ -95,23 +99,38 @@ async def list_documents():
 
 @router.delete("/{filename}")
 async def delete_document(filename: str):
-    """删除文档：同时删除磁盘文件、数据库记录（级联删除 chunks）"""
+    """
+    删除文档：同时删除磁盘文件、数据库记录、向量存储中的向量
+    """
     file_path = os.path.join(Config.UPLOAD_DIR, filename)
-    if not os.path.exists(file_path):
-        raise HTTPException(status_code=404, detail="文档不存在")
-
-    # 1. 删除磁盘文件
-    os.remove(file_path)
-
-    # 2. 从数据库中删除文档记录（级联删除 chunks）
+    
+    # 先从数据库查找文档信息
     from app.database import AsyncSessionLocal
     from app.models.orm import Document
+    
+    doc_id = None
     async with AsyncSessionLocal() as db:
-        stmt = delete(Document).where(Document.file_name == filename)
-        await db.execute(stmt)
-        await db.commit()
-
-    return {"message": f"文档 {filename} 已删除"}
+        result = await db.execute(
+            select(Document).where(Document.file_name == filename)
+        )
+        doc = result.scalar_one_or_none()
+        if not doc:
+            raise HTTPException(status_code=404, detail="文档不存在")
+        doc_id = str(doc.id)
+    
+    # 1. 删除磁盘文件（如果存在）
+    if os.path.exists(file_path):
+        os.remove(file_path)
+    
+    # 2. 通过 DocumentService 删除（数据库记录 + 向量）
+    try:
+        success = await document_service.delete_document(doc_id)
+        if not success:
+            raise HTTPException(status_code=500, detail="删除文档失败")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"删除文档时出错: {str(e)}")
+    
+    return {"message": f"文档 {filename} 已删除", "doc_id": doc_id}
 
 
 @router.post("/upload-batch")

@@ -1,0 +1,66 @@
+2026-05-09 00:02:34 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-09 00:02:34 | WARNING  | app.services.chat_service:22 - BM25 索引未加载，将使用纯向量检索
+2026-05-09 00:02:35 | INFO     | app.main:26 - BM25 持久化文件未找到，开始重建索引...
+2026-05-09 00:02:35 | INFO     | app.services.document_service:200 - 没有子块，不重建 BM25 索引
+2026-05-09 10:06:54 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-09 10:06:55 | WARNING  | app.services.chat_service:22 - BM25 索引未加载，将使用纯向量检索
+2026-05-09 10:06:56 | INFO     | app.main:26 - BM25 持久化文件未找到，开始重建索引...
+2026-05-09 10:06:56 | INFO     | app.services.document_service:200 - 没有子块，不重建 BM25 索引
+2026-05-09 10:07:16 | INFO     | app.core.rag_engine:59 - 正在为 59 个文档块生成向量...
+2026-05-09 10:07:16 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/3 批数据，包含 25 个文本块...
+2026-05-09 10:07:16 | ERROR    | app.core.rag_engine:47 - Embedding API 调用失败: HTTPSConnectionPool(host='dashscope.aliyuncs.com', port=443): Max retries exceeded with url: /api/v1/services/embeddings/text-embedding/text-embedding (Caused by NameResolutionError("HTTPSConnection(host='dashscope.aliyuncs.com', port=443): Failed to resolve 'dashscope.aliyuncs.com' ([Errno 11001] getaddrinfo failed)"))
+2026-05-09 10:11:57 | INFO     | app.core.rag_engine:59 - 正在为 59 个文档块生成向量...
+2026-05-09 10:11:57 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/3 批数据，包含 25 个文本块...
+2026-05-09 10:11:59 | INFO     | app.core.rag_engine:29 - 正在向量化第 2/3 批数据，包含 25 个文本块...
+2026-05-09 10:12:01 | INFO     | app.core.rag_engine:29 - 正在向量化第 3/3 批数据，包含 9 个文本块...
+2026-05-09 10:12:02 | INFO     | app.repository.vector_store:39 - 已添加 59 个向量到 FAISS，索引范围 0-58
+2026-05-09 10:12:02 | INFO     | app.core.rag_engine:65 - 成功添加 59 个文档块，FAISS 索引范围: 0~58
+2026-05-09 10:12:02 | INFO     | app.services.document_service:170 - 文档 22.中国银保监会浙江监管局 浙江省财政厅 浙江省地方金融监管局 国家税务总局浙江省税务局关于进一步加强个体工商户金融服务的通知.docx 处理完成，父块: 6，子块: 59，doc_id=1b88c9aa-d7f5-4986-8dbc-7a826cb4c826
+2026-05-09 10:51:51 | INFO     | app.repository.vector_store:88 - 已加载 FAISS 索引，共 59 条向量
+2026-05-09 10:51:51 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-09 10:51:52 | WARNING  | app.services.chat_service:22 - BM25 索引未加载，将使用纯向量检索
+2026-05-09 10:51:52 | INFO     | app.main:26 - BM25 持久化文件未找到，开始重建索引...
+2026-05-09 10:51:53 | INFO     | app.core.bm25_index:31 - BM25 索引构建完成，共 59 个子块
+2026-05-09 10:51:53 | INFO     | app.services.document_service:205 - BM25 索引重建完成并已持久化
+2026-05-09 10:55:23 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-09 10:55:23 | WARNING  | app.services.chat_service:22 - BM25 索引未加载，将使用纯向量检索
+2026-05-09 10:55:24 | INFO     | app.main:26 - BM25 持久化文件未找到，开始重建索引...
+2026-05-09 10:55:24 | INFO     | app.services.document_service:200 - 没有子块，不重建 BM25 索引
+2026-05-09 10:55:48 | INFO     | app.core.rag_engine:59 - 正在为 59 个文档块生成向量...
+2026-05-09 10:55:48 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/3 批数据，包含 25 个文本块...
+2026-05-09 10:55:50 | INFO     | app.core.rag_engine:29 - 正在向量化第 2/3 批数据，包含 25 个文本块...
+2026-05-09 10:55:52 | INFO     | app.core.rag_engine:29 - 正在向量化第 3/3 批数据，包含 9 个文本块...
+2026-05-09 10:55:53 | INFO     | app.repository.vector_store:39 - 已添加 59 个向量到 FAISS，索引范围 0-58
+2026-05-09 10:55:53 | INFO     | app.core.rag_engine:65 - 成功添加 59 个文档块，FAISS 索引范围: 0~58
+2026-05-09 10:55:53 | INFO     | app.services.document_service:170 - 文档 22.中国银保监会浙江监管局 浙江省财政厅 浙江省地方金融监管局 国家税务总局浙江省税务局关于进一步加强个体工商户金融服务的通知.docx 处理完成，父块: 6，子块: 59，doc_id=0f1fa1ba-fbb9-4e3e-8614-ee4f1821eccd
+2026-05-09 11:01:01 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-09 11:27:23 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-09 11:37:18 | INFO     | app.repository.vector_store:88 - 已加载 FAISS 索引，共 59 条向量
+2026-05-09 11:37:18 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-09 11:37:18 | WARNING  | app.services.chat_service:22 - BM25 索引未加载，将使用纯向量检索
+2026-05-09 11:37:19 | INFO     | app.main:26 - BM25 持久化文件未找到，开始重建索引...
+2026-05-09 11:37:20 | INFO     | app.core.bm25_index:31 - BM25 索引构建完成，共 59 个子块
+2026-05-09 11:37:20 | INFO     | app.services.document_service:205 - BM25 索引重建完成并已持久化
+2026-05-09 11:37:53 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-09 11:38:52 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-09 11:40:10 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-09 12:07:18 | INFO     | app.repository.vector_store:208 - 已加载 FAISS 索引，共 59 条向量
+2026-05-09 12:07:18 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-09 12:07:19 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 59 个子块
+2026-05-09 12:07:20 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 59 个子块
+2026-05-09 12:07:20 | INFO     | app.main:29 - BM25 索引从磁盘加载成功
+2026-05-09 12:08:53 | INFO     | app.repository.vector_store:208 - 已加载 FAISS 索引，共 59 条向量
+2026-05-09 12:08:53 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-09 12:08:53 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 59 个子块
+2026-05-09 12:08:54 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 59 个子块
+2026-05-09 12:08:54 | INFO     | app.main:29 - BM25 索引从磁盘加载成功
+2026-05-09 12:11:24 | INFO     | app.repository.vector_store:208 - 已加载 FAISS 索引，共 59 条向量
+2026-05-09 12:11:24 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-09 12:11:25 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 59 个子块
+2026-05-09 12:11:26 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 59 个子块
+2026-05-09 12:11:26 | INFO     | app.main:29 - BM25 索引从磁盘加载成功
+2026-05-09 12:13:03 | INFO     | app.repository.vector_store:208 - 已加载 FAISS 索引，共 59 条向量
+2026-05-09 12:13:03 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-09 12:13:03 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 59 个子块
+2026-05-09 12:13:04 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 59 个子块
+2026-05-09 12:13:04 | INFO     | app.main:29 - BM25 索引从磁盘加载成功

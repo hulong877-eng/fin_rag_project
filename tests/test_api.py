@@ -6,7 +6,7 @@ from dashscope import Generation
 
 dashscope.api_key = "sk-14acd209cbf842eb8b16ec158926ee33"
 
-messages = [{'role': 'user', 'content': '你好，你是哪个版本的千问？开源可以商用吗？'}]
+messages = [{'role': 'user', 'content': '帮我写个python简单脚本'}]
 response = Generation.call(
     model='qwen-plus',
     messages=messages,

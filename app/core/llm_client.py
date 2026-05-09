@@ -19,8 +19,6 @@ class LLMClient:
 
         # 2. 设置 Key 和模型
         dashscope.api_key = Config.DASHSCOPE_API_KEY
-        # 注意：如果你使用标准 DashScope 接口，不需要设置 base_http_api_url
-        # dashscope.base_http_api_url = "..." # 兼容模式通常不需要手动设置，除非有特殊需求
         self.model = Config.LLM_MODEL
 
     def generate(

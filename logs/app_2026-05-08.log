@@ -1,0 +1,27 @@
+2026-05-08 14:49:37 | INFO     | app.repository.vector_store:88 - 已加载 FAISS 索引，共 1497 条向量
+2026-05-08 14:49:37 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-08 14:49:37 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-08 14:49:39 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 1497 个子块
+2026-05-08 14:49:39 | INFO     | app.main:29 - BM25 索引从磁盘加载成功
+2026-05-08 14:51:00 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-08 14:51:03 | WARNING  | app.services.chat_service:135 - 候选子块 47f8e0e5-0d7c-4ce1-bc88-ea5a1f61ec2f 未在数据库中查到，跳过
+2026-05-08 14:51:03 | WARNING  | app.services.chat_service:135 - 候选子块 adc4b16a-a2c9-45f1-b603-297c3939c648 未在数据库中查到，跳过
+2026-05-08 14:51:33 | INFO     | app.core.rag_engine:29 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-08 14:51:34 | WARNING  | app.services.chat_service:135 - 候选子块 cb951f78-3cc3-4624-b605-b27a3e505c6f 未在数据库中查到，跳过
+2026-05-08 14:51:34 | WARNING  | app.services.chat_service:135 - 候选子块 d8a2c730-e94b-4c66-8584-6331c23f755d 未在数据库中查到，跳过
+2026-05-08 23:44:26 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-08 23:44:26 | WARNING  | app.services.chat_service:22 - BM25 索引未加载，将使用纯向量检索
+2026-05-08 23:44:26 | INFO     | app.main:26 - BM25 持久化文件未找到，开始重建索引...
+2026-05-08 23:44:26 | INFO     | app.services.document_service:200 - 没有子块，不重建 BM25 索引
+2026-05-08 23:51:44 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-08 23:51:45 | WARNING  | app.services.chat_service:22 - BM25 索引未加载，将使用纯向量检索
+2026-05-08 23:51:45 | INFO     | app.main:26 - BM25 持久化文件未找到，开始重建索引...
+2026-05-08 23:51:45 | INFO     | app.services.document_service:200 - 没有子块，不重建 BM25 索引
+2026-05-08 23:56:56 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-08 23:56:56 | WARNING  | app.services.chat_service:22 - BM25 索引未加载，将使用纯向量检索
+2026-05-08 23:56:56 | INFO     | app.main:26 - BM25 持久化文件未找到，开始重建索引...
+2026-05-08 23:56:56 | INFO     | app.services.document_service:200 - 没有子块，不重建 BM25 索引
+2026-05-08 23:59:02 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-08 23:59:03 | WARNING  | app.services.chat_service:22 - BM25 索引未加载，将使用纯向量检索
+2026-05-08 23:59:03 | INFO     | app.main:26 - BM25 持久化文件未找到，开始重建索引...
+2026-05-08 23:59:03 | INFO     | app.services.document_service:200 - 没有子块，不重建 BM25 索引
