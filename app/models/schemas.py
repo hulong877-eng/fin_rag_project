@@ -15,6 +15,7 @@ class SourceInfo(BaseModel):
     content: str
     source: str
     score: float
+    headings: list[str] = [] 
 
 
 class QuestionResponse(BaseModel):

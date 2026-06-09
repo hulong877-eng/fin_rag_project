@@ -1,337 +1,202 @@
-import time
+from typing import Dict, AsyncGenerator, List, Any
 import asyncio
-from typing import Dict, List, Optional, AsyncGenerator
-from sqlalchemy import select, or_
-from app.core.rag_instance import rag_engine
+
+import app.core.rag_instance as ri
 from app.core.llm_client import LLMClient
-from app.core.bm25_index import BM25Index
-from app.config import Config
-from app.database import AsyncSessionLocal
-from app.models.orm import Chunk, Document, QaLog
-from app.services.reference_extractor import ReferenceExtractor
+from app.config import config
 from app.utils.logger import logger
+from app.models.orm import Chunk, Document
+from app.database import AsyncSessionLocal
+from sqlalchemy import select
+import uuid
 
 
 class ChatService:
+    SYSTEM_PROMPT = (
+        "你是金融监管专家，仅根据提供的资料严谨回答问题。\n"
+        "每段资料前标注了格式：[编号] 《文件名》章节目录。\n"
+        "回答时请严格遵循以下格式：\n"
+        "1. 先用正文简洁回答用户问题\n"
+        "2. 回答完毕后，空一行，用\"---\"分隔\n"
+        "3. 然后列出所引用的来源，按出现顺序编号：\n"
+        "   ---\n"
+        "   来源：\n"
+        "   1. 《文件名》第X章第X条\n"
+        "   2. 《文件名》第X章第X条\n"
+        "如果资料中无相关信息，请只回复：未找到相关监管依据。不要输出\"---\"分隔线和来源列表。"
+    )
+    USER_TEMPLATE = "资料：\n{context}\n\n用户问题：{question}"
 
     def __init__(self):
-        self.rag_engine = rag_engine
-        self.llm_client = LLMClient()
-        self.bm25 = BM25Index()
-        if not self.bm25.load():
-            logger.warning("BM25 索引未加载，将使用纯向量检索")
+        self.llm = LLMClient()
 
-    # ------------------- 精确条文查询 -------------------
-    async def _exact_retrieve(self, logical_id: str) -> List[Dict]:
-        """根据条文编号精确检索，并扩展父块与引用条款"""
-        async with AsyncSessionLocal() as db:
-            # 命中目标块（优先子块，也可能是父块）
-            stmt = select(Chunk).where(Chunk.logical_id == logical_id)
-            result = await db.execute(stmt)
-            target = result.scalar_one_or_none()
-            if not target:
-                return []
+        from app.services.reranker_service import RerankerService
+        self.reranker = RerankerService()
 
-            chunks = [target]
+    @staticmethod
+    def _build_messages(context: str, question: str) -> list:
+        return [
+            {"role": "system", "content": ChatService.SYSTEM_PROMPT},
+            {"role": "user", "content": ChatService.USER_TEMPLATE.format(
+                context=context, question=question
+            )}
+        ]
 
-            # 父块
-            if target.parent_id:
-                parent = await db.get(Chunk, target.parent_id)
-                if parent:
-                    chunks.append(parent)
+    def _format_context_with_citations(self, chunks: List[Dict]) -> str:
+        """
+        为每个 chunk 添加编号、文档名和条款位置，供 LLM 溯源引用。
+        格式：[1] 《文件名》第七章第八十二条
+        内容：用人单位自用工之日起...
+        """
+        formatted = []
+        for idx, c in enumerate(chunks, start=1):
+            doc_name = c.get("doc_name", "未知文档")
+            headings = c.get("extra_metadata", {}).get("headings", [])
+            clause = "".join(headings) if headings else ""
+            prefix = f"[{idx}] 《{doc_name}》{clause}" if clause else f"[{idx}] 《{doc_name}》"
+            formatted.append(f"{prefix}\n{c['content']}")
+        return "\n\n".join(formatted)
 
-            # 引用条款
-            if target.references:
-                ref_stmt = select(Chunk).where(Chunk.logical_id.in_(target.references))
-                ref_result = await db.execute(ref_stmt)
-                chunks.extend(ref_result.scalars().all())
-
-            # 转换为 context 格式
-            return await self._chunks_to_contexts(chunks)
-
-    async def _chunks_to_contexts(self, chunks: List[Chunk]) -> List[Dict]:
-        """将 Chunk 列表转换为带文档名信息的上下文列表"""
-        doc_ids = list({c.doc_id for c in chunks})
-        async with AsyncSessionLocal() as db:
-            docs_result = await db.execute(
-                select(Document.id, Document.original_name).where(Document.id.in_(doc_ids))
+    async def _hybrid_search(self, input_data: Dict) -> List[Dict[str, Any]]:
+        question = input_data.get("question")
+        top_k = input_data.get("top_k", config.TOP_K)
+        search_k = max(top_k, 10) if getattr(config, "ENABLE_RERANKER", False) else top_k
+        if not question:
+            return []
+        try:
+            vec_results, bm25_results = await asyncio.gather(
+                ri.rag_engine.retrieve(question, search_k),
+                asyncio.to_thread(ri.bm25_index.search, question, search_k)
             )
-            doc_name_map = {row[0]: row[1] for row in docs_result.all()}
 
-        contexts = []
-        for c in chunks:
-            if not c.content:
-                continue
-            source = doc_name_map.get(c.doc_id, "未知来源")
-            # 优先使用父块内容（若本块是子块且已有 parent_content 冗余字段）
-            text = c.parent_content if c.parent_content else c.content
-            contexts.append({
-                "content": text,
-                "source": source,
-                "logical_id": c.logical_id,
-                "score": 1.0  # 精确命中认为相关性最高
-            })
-        return contexts
+            # RRF 融合：公平合并向量和 BM25 结果
+            rrf_k = config.BM25_RRF_K
+            rrf_scores = {}
+            chunk_map = {}
+            for rank, item in enumerate(vec_results):
+                cid = item.get("id")
+                if cid:
+                    rrf_scores[cid] = rrf_scores.get(cid, 0) + 1.0 / (rrf_k + rank + 1)
+                    chunk_map[cid] = item
+            for rank, item in enumerate(bm25_results):
+                cid = item.get("id")
+                if cid:
+                    rrf_scores[cid] = rrf_scores.get(cid, 0) + 1.0 / (rrf_k + rank + 1)
+                    if cid not in chunk_map:
+                        chunk_map[cid] = item
 
-    # ------------------- 混合检索（原有 + 引用增强）-------------------
-    async def _hybrid_retrieve(
-        self,
-        question: str,
-        top_k: int,
-        filter_doc_ids: Optional[set] = None
-    ) -> List[Dict]:
-        # 1. 并行检索
-        vector_results, bm25_results = await self._parallel_retrieve(question, top_k, filter_doc_ids)
+            merged = sorted(rrf_scores.items(), key=lambda x: x[1], reverse=True)
+            merged_chunks = [
+                {**chunk_map[cid], "score": round(score, 4)}
+                for cid, score in merged[:search_k * 2]
+                if score >= config.MIN_RRF_SCORE
+            ]
 
-        faiss_indices = [r['faiss_index'] for r in vector_results]
-        bm25_chunk_ids = [cid for cid, _ in bm25_results]
+            # 批量补全元数据：extra_metadata（BM25缺失的） + 文档名称
+            all_ids = [uuid.UUID(c["id"]) for c in merged_chunks]
+            async with AsyncSessionLocal() as db:
+                stmt = (
+                    select(Chunk.id, Chunk.extra_metadata, Document.original_name)
+                    .join(Document, Chunk.doc_id == Document.id)
+                    .where(Chunk.id.in_(all_ids))
+                )
+                res = await db.execute(stmt)
+                row_map = {str(row[0]): row for row in res.all()}
+            for c in merged_chunks:
+                row = row_map.get(c["id"])
+                if row:
+                    if not c.get("extra_metadata"):
+                        c["extra_metadata"] = row[1] or {}
+                    c["doc_name"] = row[2] or "未知文档"
+                else:
+                    c["doc_name"] = "未知文档"
 
-        if not faiss_indices and not bm25_chunk_ids:
+            if getattr(config, "ENABLE_RERANKER", False) and hasattr(self, 'reranker'):
+                logger.info(f"重排序已启用，候选结果数: {len(merged_chunks)}")
+                merged_chunks = await self.reranker.rerank(question, merged_chunks, top_k)
+            else:
+                logger.info(f"重排序未启用 (ENABLE_RERANKER={getattr(config, 'ENABLE_RERANKER', False)})")
+            return merged_chunks[:top_k]
+        except Exception as e:
+            logger.error(f"混合检索失败: {str(e)}", exc_info=True)
             return []
 
-        # 2. 一次性数据库查询
-        async with AsyncSessionLocal() as db:
-            conditions = []
-            if faiss_indices:
-                conditions.append(Chunk.faiss_index.in_(faiss_indices))
-            if bm25_chunk_ids:
-                conditions.append(Chunk.id.in_(bm25_chunk_ids))
-            if not conditions:
-                return []
-
-            stmt = (
-                select(Chunk, Document.original_name)
-                .join(Document, Chunk.doc_id == Document.id)
-                .where(or_(*conditions))
-            )
-            result = await db.execute(stmt)
-            rows = result.all()
-
-        # 构建映射
-        faiss_to_chunk = {}
-        chunk_info = {}
-        for row in rows:
-            chunk = row.Chunk
-            orig_name = row.original_name
-            chunk_info[chunk.id] = (chunk, orig_name)
-            if chunk.faiss_index != -1:
-                faiss_to_chunk[chunk.faiss_index] = (chunk.id, chunk, orig_name)
-
-        # 3. 构建候选集
-        candidates = {}
-        for rank, v in enumerate(vector_results):
-            faiss_idx = v['faiss_index']
-            if faiss_idx in faiss_to_chunk:
-                chunk_id, _, _ = faiss_to_chunk[faiss_idx]
-                if chunk_id not in candidates:
-                    candidates[chunk_id] = {}
-                candidates[chunk_id]['vector_rank'] = rank + 1
-        for rank, (chunk_id, _) in enumerate(bm25_results):
-            if chunk_id not in candidates:
-                candidates[chunk_id] = {}
-            candidates[chunk_id]['bm25_rank'] = rank + 1
-
-        # 4. RRF 融合
-        k = getattr(Config, 'BM25_RRF_K', 60)
-        rrf_scores = {}
-        for chunk_id, ranks in candidates.items():
-            score = 0.0
-            if 'vector_rank' in ranks:
-                score += 1 / (k + ranks['vector_rank'])
-            if 'bm25_rank' in ranks:
-                score += 1 / (k + ranks['bm25_rank'])
-            rrf_scores[chunk_id] = score
-
-        filtered = list(rrf_scores.items())
-        sorted_chunks = sorted(filtered, key=lambda x: x[1], reverse=True)[:top_k]
-
-        # 5. 扩展关联：收集所有候选子块及其父块、引用条款
-        expanded_chunk_ids = set()
-        for chunk_id, _ in sorted_chunks:
-            if chunk_id in chunk_info:
-                chunk, _ = chunk_info[chunk_id]
-                expanded_chunk_ids.add(chunk.id)
-                if chunk.parent_id:
-                    expanded_chunk_ids.add(chunk.parent_id)
-                if chunk.references:
-                    # 稍后统一查询
-                    pass
-
-        # 收集所有需要拉取的逻辑ID（引用条款）
-        ref_logical_ids = set()
-        for chunk_id, _ in sorted_chunks:
-            if chunk_id in chunk_info:
-                chunk, _ = chunk_info[chunk_id]
-                if chunk.references:
-                    ref_logical_ids.update(chunk.references)
-
-        # 批量获取引用条款
-        ref_chunks = {}
-        if ref_logical_ids:
-            async with AsyncSessionLocal() as db:
-                ref_stmt = select(Chunk).where(Chunk.logical_id.in_(list(ref_logical_ids)))
-                ref_result = await db.execute(ref_stmt)
-                for r in ref_result.scalars().all():
-                    ref_chunks[r.id] = r
-
-        # 6. 构建最终上下文（去重，优先父块）
-        contexts = []
-        seen_content = set()
-        for chunk_id, score in sorted_chunks:
-            if chunk_id not in chunk_info:
-                continue
-            chunk, orig_name = chunk_info[chunk_id]
-            text = chunk.parent_content if chunk.parent_content else chunk.content
-            if not text or text in seen_content:
-                continue
-            seen_content.add(text)
-            contexts.append({
-                "content": text,
-                "source": orig_name,
-                "score": round(score, 4),
-                "logical_id": chunk.logical_id
-            })
-
-            # 加入该块的引用条款（去重）
-            if chunk.references:
-                for ref_id in chunk.references:
-                    ref_chunk = ref_chunks.get(ref_id)
-                    if not ref_chunk:
-                        # 尝试用 logical_id 直接再查一次（可能已被上面的查询覆盖）
-                        continue
-                    ref_text = ref_chunk.parent_content or ref_chunk.content
-                    if ref_text and ref_text not in seen_content:
-                        seen_content.add(ref_text)
-                        # 引用条款的来源依然使用原始文档名
-                        contexts.append({
-                            "content": ref_text,
-                            "source": orig_name,  # 可考虑从引用条款本身的文档获取
-                            "score": None,
-                            "logical_id": ref_id,
-                            "is_reference": True
-                        })
-
-        return contexts
-
-    # ------------------- 原有并行检索 -------------------
-    async def _parallel_retrieve(
-        self,
-        question: str,
-        top_k: int,
-        filter_doc_ids: Optional[set] = None
-    ) -> tuple:
-        vector_task = asyncio.to_thread(
-            self.rag_engine.retrieve, question, top_k * 3, filter_doc_ids
-        )
-        bm25_task = asyncio.to_thread(
-            self.bm25.search, question, top_k * 3
-        )
-        return await asyncio.gather(vector_task, bm25_task)
-
-    # ------------------- 问答入口 -------------------
-    async def ask(
-        self,
-        question: str,
-        top_k: int = Config.TOP_K,
-        source: Optional[str] = None
-    ) -> Dict:
-        start_time = time.time()
-
-        # 筛选文档
-        filter_doc_ids = None
-        if source:
-            async with AsyncSessionLocal() as db:
-                stmt = select(Document.id).where(Document.source == source)
-                result = await db.execute(stmt)
-                filter_doc_ids = {row[0] for row in result.all()}
-
-        # 1. 尝试条文编号精确检索
-        logical_id = ReferenceExtractor.extract(question)
-        if logical_id:
-            contexts = await self._exact_retrieve(logical_id)
-            # 如果精确检索未命中，回退到混合检索
-            if not contexts:
-                logger.info(f"精确检索 {logical_id} 未命中，回退至混合检索")
-                contexts = await self._hybrid_retrieve(question, top_k, filter_doc_ids)
+    async def _retrieve(self, input_data: Dict) -> Dict:
+        chunks = await self._hybrid_search(input_data)
+        if chunks:
+            context = self._format_context_with_citations(chunks)
+            sources = [
+                {
+                    "content": c["content"],
+                    "score": c.get("score", 0),
+                    "doc_name": c.get("doc_name", "未知文档"),
+                    "headings": c.get("extra_metadata", {}).get("headings", [])
+                }
+                for c in chunks
+            ]
         else:
-            contexts = await self._hybrid_retrieve(question, top_k, filter_doc_ids)
+            context = "未找到相关监管依据"
+            sources = []
+        return {"context": context, "sources": sources}
 
-        if not contexts:
-            answer = "抱歉，知识库中没有找到相关信息。"
-        else:
-            prompt, system_prompt = self.llm_client.build_rag_prompt(question, contexts)
-            answer = self.llm_client.generate(prompt, system_prompt=system_prompt)
+    async def _ask_with_sources(self, input_data: Dict) -> Dict:
+        retrieve_result = await self._retrieve(input_data)
+        context = retrieve_result["context"]
+        sources = retrieve_result["sources"]
 
-        processing_time = time.time() - start_time
-        asyncio.create_task(self._log_qa(question, answer, contexts, processing_time))
+        messages = self._build_messages(context, input_data["question"])
+        answer = await asyncio.to_thread(self.llm.generate_from_messages, messages)
 
         return {
-            "question": question,
-            "answer": answer,
-            "sources": contexts,
-            "processing_time": processing_time
+            "question": input_data["question"],
+            "answer": answer.strip() if answer else "未找到相关监管依据",
+            "sources": sources
         }
 
-    async def ask_stream(
-        self,
-        question: str,
-        top_k: int = Config.TOP_K,
-        source: Optional[str] = None
-    ) -> AsyncGenerator[str, None]:
-        start_time = time.time()
-
-        filter_doc_ids = None
-        if source:
-            async with AsyncSessionLocal() as db:
-                stmt = select(Document.id).where(Document.source == source)
-                result = await db.execute(stmt)
-                filter_doc_ids = {row[0] for row in result.all()}
-
-        logical_id = ReferenceExtractor.extract(question)
-        if logical_id:
-            contexts = await self._exact_retrieve(logical_id)
-            if not contexts:
-                logger.info(f"精确检索 {logical_id} 未命中，回退至混合检索")
-                contexts = await self._hybrid_retrieve(question, top_k, filter_doc_ids)
-        else:
-            contexts = await self._hybrid_retrieve(question, top_k, filter_doc_ids)
-
-        if not contexts:
-            yield "抱歉，知识库中没有找到相关信息。"
-            return
-
-        prompt, system_prompt = self.llm_client.build_rag_prompt(question, contexts)
-        full_answer = ""
+    async def ask(self, question: str, top_k: int = None) -> Dict:
         try:
-            for chunk in self.llm_client.generate_stream(prompt, system_prompt=system_prompt):
-                full_answer += chunk
-                yield chunk
+            input_data = {"question": question, "top_k": top_k or config.TOP_K}
+            result = await self._ask_with_sources(input_data)
+            logger.info(f"问答成功 | 问题: {question} | 命中{len(result.get('sources', []))}条结果")
+            return result
         except Exception as e:
-            logger.error(f"流式生成中断: {e}")
-        finally:
-            processing_time = time.time() - start_time
-            asyncio.create_task(self._log_qa(question, full_answer, contexts, processing_time))
-            try:
-                yield "\n\n──────────────────\n📖 参考资料\n──────────────────\n"
-                for i, ctx in enumerate(contexts, 1):
-                    source_name = ctx.get('source', '未知来源')
-                    yield f"\n{i}. {source_name}\n"
-            except Exception as e:
-                logger.debug(f"发送参考资料时客户端断开: {e}")
+            logger.error(f"问答处理失败: {str(e)}", exc_info=True)
+            return {
+                "question": question,
+                "answer": "服务暂时异常，请稍后重试",
+                "sources": []
+            }
 
-    async def _log_qa(self, question: str, answer: str, sources: List[Dict], processing_time: float):
+    async def ask_stream(self, question: str, top_k: int = None) -> AsyncGenerator[str, None]:
         try:
-            async with AsyncSessionLocal() as db:
-                log_entry = QaLog(
-                    question=question,
-                    answer=answer,
-                    sources=sources,
-                    response_time=processing_time
-                )
-                db.add(log_entry)
-                await db.commit()
-        except Exception as e:
-            logger.error(f"记录问答日志失败: {e}")
+            input_data = {"question": question, "top_k": top_k or config.TOP_K}
+            chunks = await self._hybrid_search(input_data)
+            context = self._format_context_with_citations(chunks) if chunks else "未找到相关监管依据"
+            messages = self._build_messages(context, question)
 
-    def get_documents_count(self) -> int:
-        return self.rag_engine.vector_store.count()
+            # 真正流式：用 asyncio.Queue 桥接同步生成器和异步消费
+            token_queue: asyncio.Queue = asyncio.Queue()
+            loop = asyncio.get_running_loop()
+
+            def run_stream():
+                try:
+                    for token in self.llm.generate_stream_from_messages(messages):
+                        loop.call_soon_threadsafe(token_queue.put_nowait, token)
+                    loop.call_soon_threadsafe(token_queue.put_nowait, None)
+                except Exception as e:
+                    logger.error(f"流式生成失败: {e}")
+                    loop.call_soon_threadsafe(token_queue.put_nowait, e)
+
+            asyncio.create_task(asyncio.to_thread(run_stream))
+
+            while True:
+                token = await token_queue.get()
+                if token is None:
+                    break
+                if isinstance(token, Exception):
+                    yield "服务异常，请稍后重试"
+                    break
+                yield token
+        except Exception as e:
+            logger.error(f"流式问答失败: {str(e)}", exc_info=True)
+            yield "服务异常，请稍后重试"

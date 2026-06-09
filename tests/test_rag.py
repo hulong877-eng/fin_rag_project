@@ -94,7 +94,8 @@ class TestRAGEngine:
         not Config.DASHSCOPE_API_KEY or Config.DASHSCOPE_API_KEY == "your-api-key-here",
         reason="需要配置 DASHSCOPE_API_KEY"
     )
-    def test_add_and_retrieve(self):
+    @pytest.mark.asyncio
+    async def test_add_and_retrieve(self):
         """测试添加和检索"""
         engine = RAGEngine()
         
@@ -103,7 +104,7 @@ class TestRAGEngine:
         engine.add_documents(chunks, "test_source")
         
         # 检索
-        results = engine.retrieve("资本充足率", top_k=1)
+        results = await engine.retrieve("资本充足率", top_k=1)
         
         assert len(results) > 0
         assert "资本充足率" in results[0]["content"] or "资本" in results[0]["content"]

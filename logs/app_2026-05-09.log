@@ -64,3 +64,11 @@
 2026-05-09 12:13:03 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 59 个子块
 2026-05-09 12:13:04 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 59 个子块
 2026-05-09 12:13:04 | INFO     | app.main:29 - BM25 索引从磁盘加载成功
+2026-05-09 19:03:23 | INFO     | app.repository.vector_store:208 - 已加载 FAISS 索引，共 59 条向量
+2026-05-09 19:03:23 | INFO     | app.core.rag_engine:16 - 使用 Embedding API: text-embedding-v1
+2026-05-09 19:03:23 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 59 个子块
+2026-05-09 19:03:24 | INFO     | app.core.bm25_index:73 - BM25 索引加载成功，共 59 个子块
+2026-05-09 19:03:24 | INFO     | app.main:29 - BM25 索引从磁盘加载成功
+2026-05-09 19:04:31 | INFO     | app.core.rag_engine:27 - 正在向量化第 1/1 批数据，包含 1 个文本块...
+2026-05-09 19:04:58 | INFO     | app.services.chat_service:294 - 精确检索 a15 未命中，回退至混合检索
+2026-05-09 19:04:58 | INFO     | app.core.rag_engine:27 - 正在向量化第 1/1 批数据，包含 1 个文本块...

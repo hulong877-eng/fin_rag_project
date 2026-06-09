@@ -1,232 +1,125 @@
-import os
+from typing import Dict
 import hashlib
-import json
-from typing import Dict, Optional
-from sqlalchemy import select
-from app.core.document_processor import DocumentProcessor
-from app.core.rag_engine import RAGEngine
-from app.utils.text_splitter import SmartRegulatorySplitter
-from app.config import Config
+import os
+from sqlalchemy import select, delete
 from app.database import AsyncSessionLocal
 from app.models.orm import Document, Chunk
+import app.core.rag_instance as ri
+from app.services.docmind_processor import DocMindProcessor
+from app.services.tag_service import TagService      # 自动打标服务
 from app.utils.logger import logger
-from app.core.bm25_index import BM25Index
 
 
 class DocumentService:
-
-    def __init__(
-        self,
-        enable_context_enhance: bool = True,
-        context_enhance_len: int = 80,
-    ):
-        self.processor = DocumentProcessor()
-        self.text_splitter = SmartRegulatorySplitter(
-            enable_parent_merge=False,
-            max_parent_chars=2000,
-            enable_sub_split=True,
-            definition_min_len=50,
-            enable_header_footer_strip=True,
-        )
-        self.enable_context_enhance = enable_context_enhance
-        self.context_enhance_len = context_enhance_len
-
-        from app.core.rag_instance import rag_engine
-        self.rag_engine = rag_engine
+    def __init__(self):
+        self.docmind = DocMindProcessor()
+        self.bm25 = ri.bm25_index
+        self.tag_service = TagService()               # 初始化打标服务
 
     async def process_document(
         self,
         file_path: str,
         original_filename: str,
-        source: Optional[str] = None,
-        category: Optional[str] = None
+        source: str = None,
+        category: str = None
     ) -> Dict:
-        """
-        处理上传的文档：完整父子块映射 + 逻辑坐标 + 引用 + 公文元信息 + 向量语义增强
-        """
-        # 1. 提取文本
-        text = self.processor.extract_text(file_path)
-        if not text or not text.strip():
-            raise ValueError("无法从文档中提取文本内容")
-
-        # 2. 分割文本
-        split_result = self.text_splitter.split(text)
-        parent_blocks = split_result["parents"]
-        child_blocks = split_result.get("children", [])
-        meta_info = split_result.get("meta", {})
-
-        if not parent_blocks:
-            raise ValueError("文本分割后没有父块")
-
-        # 3. 计算文件哈希与大小
-        with open(file_path, 'rb') as f:
-            file_hash = hashlib.sha256(f.read()).hexdigest()
-        file_size = os.path.getsize(file_path)
+        # 1. 文件哈希去重
+        with open(file_path, "rb") as f:
+            file_hash = hashlib.md5(f.read()).hexdigest()
 
         async with AsyncSessionLocal() as db:
-            # 检查重复
-            stmt = select(Document).where(Document.file_hash == file_hash)
-            result = await db.execute(stmt)
-            existing = result.scalar_one_or_none()
-            if existing:
-                raise ValueError(f"文件已存在，重复上传: {existing.original_name}")
+            # 查重
+            exists = await db.execute(
+                select(Document).where(Document.file_hash == file_hash)
+            )
+            if exists.scalar_one_or_none():
+                raise Exception("文档已存在")
 
-            # 4. 插入 Document 记录
+            # 2. Docmind 解析并分块
+            chunks_data = await self.docmind.process(file_path)
+
+            # 3. 保存文档元数据
             doc = Document(
-                file_name=os.path.basename(file_path),
+                file_name=original_filename,
                 original_name=original_filename,
                 file_hash=file_hash,
                 source=source,
                 category=category,
-                total_chunks=0,
-                file_size=file_size,
-                extra_metadata={
-                    "header": meta_info.get("header", ""),
-                    "intro": meta_info.get("intro", ""),
-                    "footer": meta_info.get("footer", ""),
-                }
+                file_size=os.path.getsize(file_path),
+                total_chunks=len(chunks_data)
             )
             db.add(doc)
             await db.flush()
 
-            # 5. 存储父块
-            parent_records = []
-            for parent_block in parent_blocks:
-                parent_chunk = Chunk(
-                    doc_id=doc.id,
-                    chunk_index=-1,
-                    content=parent_block.text,
-                    faiss_index=-1,
-                    is_parent=True,
-                    level=parent_block.level.value if parent_block.level else None,
-                    block_number=parent_block.number,
-                    raw_number=parent_block.raw_number,
-                    logical_id=parent_block.logical_id,
-                    references=parent_block.references or [],
-                    parent_id=None,
-                    parent_content=None
-                )
-                db.add(parent_chunk)
-                parent_records.append(parent_chunk)
-            await db.flush()
+            # 4. 保存所有分块（id 已由 DoclingProcessor 生成为字符串形式）
+            db_chunks = [Chunk(**chunk, doc_id=doc.id) for chunk in chunks_data]
+            db.add_all(db_chunks)
+            await db.commit()
 
-            # 6. 插入子块，准备向量化文本
-            child_records = []
-            child_texts_for_vector = []
+            # 5. 向量化（使用自定义 ID，不依赖 faiss_index）
+            texts = [c["content"] for c in chunks_data]
+            chunk_ids = [str(c["id"]) for c in chunks_data]
+            await ri.rag_engine.add_documents_with_ids(texts, chunk_ids, str(doc.id))
 
-            for p_idx, parent_block in enumerate(parent_blocks):
-                parent_chunk = parent_records[p_idx]
-
-                if self.enable_context_enhance:
-                    parent_prefix = f"{parent_chunk.raw_number or ''}{parent_chunk.content[:self.context_enhance_len]}"
+            # 6. 增量更新 BM25 索引（不覆盖，保留已有文档）
+            try:
+                # 假设 BM25Index 支持 add 方法
+                if hasattr(self.bm25, 'add'):
+                    import asyncio
+                    loop = asyncio.get_running_loop()
+                    await loop.run_in_executor(None, self.bm25.add, texts, chunk_ids)
                 else:
-                    parent_prefix = ""
+                    # 降级：全局重建（如果 add 不存在）
+                    logger.warning("BM25Index 无 add 方法，使用全局重建（性能较低）")
+                    await rebuild_bm25_index()
+            except Exception as e:
+                logger.error(f"BM25 索引更新失败，尝试全局重建: {e}")
+                await rebuild_bm25_index()
 
-                for child_block in parent_block.children:
-                    child_chunk = Chunk(
-                        doc_id=doc.id,
-                        chunk_index=len(child_records),
-                        content=child_block.text,
-                        faiss_index=-1,
-                        is_parent=False,
-                        parent_id=parent_chunk.id,
-                        parent_content=parent_chunk.content,
-                        level=child_block.level.value if child_block.level else None,
-                        block_number=child_block.number,
-                        raw_number=child_block.raw_number,
-                        logical_id=child_block.logical_id,
-                        references=child_block.references or [],
-                    )
-                    db.add(child_chunk)
-                    child_records.append(child_chunk)
+            # 7. 自动打标（非阻塞，失败不影响文档入库）
+            try:
+                await self.tag_service.auto_tag_chunks(chunk_ids)
+            except Exception as e:
+                logger.error(f"自动打标失败，文档 {doc.id} 的标签未生成: {e}")
 
-                    vector_text = f"{parent_prefix}\n{child_block.text}" if parent_prefix else child_block.text
-                    child_texts_for_vector.append(vector_text)
+            return {"total_chunks": len(chunks_data)}
 
-            await db.flush()
-            child_ids = [str(c.id) for c in child_records]
-
-            if not child_texts_for_vector:
-                raise ValueError("文本分割后没有可用于检索的子块")
-
-            doc.total_chunks = len(parent_records) + len(child_records)
-
-            # 8. 向量化（内部已刷盘，此处再显式 flush 一次确保安全）
-            faiss_indices = self.rag_engine.add_documents_with_ids(
-                chunks=child_texts_for_vector,
-                chunk_ids=child_ids,
-                doc_id=str(doc.id)
-            )
-            for child_chunk, faiss_idx in zip(child_records, faiss_indices):
-                child_chunk.faiss_index = faiss_idx
-
-            # 双保险：强制刷入向量存储
-            self.rag_engine.vector_store.flush()
-
-            # 9. 提交数据库事务
-            await db.commit()
-
-        logger.info(
-            f"文档 {original_filename} 处理完成，"
-            f"父块: {len(parent_records)}，子块: {len(child_records)}，"
-            f"doc_id={doc.id}"
-        )
-
-        return {
-            "parent_chunks_count": len(parent_records),
-            "child_chunks_count": len(child_records),
-            "total_chunks": doc.total_chunks,
-            "text_length": len(text),
-            "doc_id": str(doc.id)
-        }
-
-    async def delete_document(self, doc_id: str) -> bool:
-        """
-        删除文档：数据库记录删除 + FAISS 向量逻辑删除
-        """
+    async def delete_document(self, doc_id: str):
         async with AsyncSessionLocal() as db:
-            stmt = select(Document).where(Document.id == doc_id)
-            result = await db.execute(stmt)
-            doc = result.scalar_one_or_none()
-            if not doc:
-                logger.warning(f"尝试删除不存在的文档: {doc_id}")
-                return False
-
-            # 1. 删除数据库中的 chunks（级联）
-            await db.execute(
-                Chunk.__table__.delete().where(Chunk.doc_id == doc_id)
-            )
-            # 2. 删除 Document 记录
-            await db.delete(doc)
-
-            # 3. 向量逻辑删除
-            self.rag_engine.delete_document(doc_id)
-            # 确保删除标记持久化
-            self.rag_engine.vector_store.flush()
-
+            # 级联删除分块（chunk_tags 会因外键 CASCADE 自动清除）
+            await db.execute(delete(Chunk).where(Chunk.doc_id == doc_id))
+            await db.execute(delete(Document).where(Document.id == doc_id))
             await db.commit()
-            logger.info(f"文档 {doc_id} 及其向量已删除")
-            return True
+
+        # 从向量引擎移除
+        ri.rag_engine.delete_document(doc_id)
+
+        # 重建 BM25 索引（删除文档时无法增量移除，必须全局重建）
+        await rebuild_bm25_index()
+        return True
 
 
 async def rebuild_bm25_index():
-    """从数据库重建 BM25 索引（仅子块）"""
-    from app.core.bm25_index import BM25Index
-    from app.database import AsyncSessionLocal
-    from app.models.orm import Chunk
+    """从数据库全量重建 BM25 索引（用于删除操作或降级修复）"""
     from sqlalchemy import select
-    import asyncio
+    from app.models.orm import Chunk
+    from app.database import AsyncSessionLocal
     from app.utils.logger import logger
+    import asyncio
 
-    bm25 = BM25Index()
+    bm25 = ri.bm25_index
+
     async with AsyncSessionLocal() as db:
-        stmt = select(Chunk.id, Chunk.content).where(Chunk.is_parent == False)
-        result = await db.execute(stmt)
-        rows = result.all()
-        if not rows:
-            logger.info("没有子块，不重建 BM25 索引")
-            return
-        chunk_ids = [str(row[0]) for row in rows]
-        texts = [row[1] for row in rows]
-        await asyncio.to_thread(bm25.build, texts, chunk_ids)
-    logger.info("BM25 索引重建完成并已持久化")
+        result = await db.execute(select(Chunk.content, Chunk.id))
+        rows = result.fetchall()
+
+    if rows:
+        texts = [row.content for row in rows]
+        chunk_ids = [str(row.id) for row in rows]
+        loop = asyncio.get_running_loop()
+        await loop.run_in_executor(None, bm25.build, texts, chunk_ids)
+        logger.info(f"BM25 索引重建完成，共 {len(rows)} 条数据")
+    else:
+        # 如果库中已无任何分块，则清空索引
+        bm25.build([], [])
+        logger.info("数据库无分块，BM25 索引已清空")

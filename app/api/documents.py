@@ -1,6 +1,6 @@
 import os
 import shutil
-from fastapi import APIRouter, UploadFile, File, HTTPException, Query
+from fastapi import APIRouter, UploadFile, File, HTTPException, Query, Request, Depends
 from typing import List, Optional
 from datetime import datetime
 
@@ -10,17 +10,20 @@ from app.models.schemas import FileUploadResponse
 from sqlalchemy import select, delete
 
 router = APIRouter(prefix="/api/documents", tags=["文档管理"])
-document_service = DocumentService()
 
-# 确保上传目录存在
 os.makedirs(Config.UPLOAD_DIR, exist_ok=True)
+
+
+def get_document_service(request: Request) -> DocumentService:
+    return request.app.state.document_service
 
 
 @router.post("/upload", response_model=FileUploadResponse)
 async def upload_document(
     file: UploadFile = File(...),
     source: Optional[str] = Query(None, description="文档来源，如'上海监管局'"),
-    category: Optional[str] = Query(None, description="文档分类，如'银行类'")
+    category: Optional[str] = Query(None, description="文档分类，如'银行类'"),
+    document_service: DocumentService = Depends(get_document_service),
 ):
     """上传文档（支持 PDF、Word、TXT、图片），可指定来源和分类"""
     # 检查文件类型
@@ -98,7 +101,10 @@ async def list_documents():
 
 
 @router.delete("/{filename}")
-async def delete_document(filename: str):
+async def delete_document(
+    filename: str,
+    document_service: DocumentService = Depends(get_document_service),
+):
     """
     删除文档：同时删除磁盘文件、数据库记录、向量存储中的向量
     """
@@ -134,7 +140,10 @@ async def delete_document(filename: str):
 
 
 @router.post("/upload-batch")
-async def upload_batch(files: List[UploadFile] = File(...)):
+async def upload_batch(
+    files: List[UploadFile] = File(...),
+    document_service: DocumentService = Depends(get_document_service),
+):
     """批量上传文档（支持同时上传多个文件）"""
     results = []
     success_count = 0

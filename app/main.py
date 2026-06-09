@@ -6,28 +6,36 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Config
-from app.api import chat, documents
-from app.utils.logger import setup_logger, logger   # 只导入一次，同时导入 logger
+from app.api import chat, documents, tags
+from app.utils.logger import setup_logger, logger
 from app.database import engine, Base
-from app.core.bm25_index import BM25Index
-from app.services.document_service import rebuild_bm25_index
+import app.core.rag_instance as ri
+from app.services.chat_service import ChatService
+from app.services.document_service import DocumentService, rebuild_bm25_index
 
 setup_logger()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-    
-    # 确保 data 目录存在
+
     os.makedirs("data", exist_ok=True)
-    
-    bm25 = BM25Index(persist_path=Config.BM25_INDEX_PATH)
-    if not bm25.load():
-        logger.info("BM25 持久化文件未找到，开始重建索引...")
-        await rebuild_bm25_index()
-    else:
-        logger.info("BM25 索引从磁盘加载成功")
-    
+
+    bm25_ok = ri.init_rag()
+    if not bm25_ok:
+        logger.info("BM25 索引加载失败，尝试从数据库重建...")
+        try:
+            await rebuild_bm25_index()
+        except Exception as e:
+            logger.error(f"BM25 索引重建失败，服务将以纯向量检索模式运行: {e}")
+
+    app.state.rag_engine = ri.rag_engine
+    app.state.chat_service = ChatService()
+    app.state.document_service = DocumentService()
+    logger.info("所有服务初始化完成")
+
     yield
     await engine.dispose()
 
@@ -48,6 +56,7 @@ app.add_middleware(
 
 app.include_router(chat.router)
 app.include_router(documents.router)
+app.include_router(tags.router)
 
 static_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 if os.path.exists(static_dir):

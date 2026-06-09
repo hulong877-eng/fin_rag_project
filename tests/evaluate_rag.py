@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
+
 """
 RAG 系统流式评估脚本 - 测量首字时间 (TTFT) 及准确率
 用法：
@@ -23,7 +22,7 @@ from tqdm import tqdm
 from dashscope import MultiModalConversation
 
 # ==================== 配置区域 ====================
-DOCS_DIR = r"D:\coderesourse\金融监督管理局\上海监管局\规范性文件"
+DOCS_DIR = r"D:\Code\Byvscode\fin_rag_project_new\data\uploads"
 RAG_STREAM_API_URL = "http://127.0.0.1:8000/api/chat/ask-stream"   # 流式接口
 
 DASHSCOPE_API_KEY = "sk-14acd209cbf842eb8b16ec158926ee33"

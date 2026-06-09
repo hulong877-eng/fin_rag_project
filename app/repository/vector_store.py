@@ -4,6 +4,9 @@ import pickle
 import os
 import json
 from typing import List, Dict, Optional, Set
+from sqlalchemy import select
+from app.database import AsyncSessionLocal
+from app.models.orm import Chunk
 from app.config import Config
 from app.utils.logger import logger
 
@@ -116,22 +119,21 @@ class VectorStore:
         logger.info(f"批量写入 {added_count} 条向量，FAISS 索引总数 {self.index.ntotal}")
 
     # ---------- 搜索（自动 flush 保证最新数据可见） ----------
-    def search(self, query_embedding: np.ndarray, top_k: int,
-               filter_doc_ids: set = None) -> List[Dict]:
-        """
-        向量检索，返回 [{"faiss_index": int, "score": float}, ...]。
-        搜索前自动刷入缓冲区数据，保证实时性。
-        """
+    # 异步方法 + 查询数据库返回 id + content
+    # ---------- 搜索（优化：批量查询替换 N+1） ----------
+    async def search(self, query_embedding: np.ndarray, top_k: int,
+            filter_doc_ids: set = None) -> List[Dict]:
         self.flush()
 
         if self.index.ntotal == 0:
             return []
 
         query_vec = np.array([query_embedding]).astype('float32')
-        search_k = min(top_k * 5, self.index.ntotal)  # 多取一些防止过滤后不足
+        search_k = min(top_k * 5, self.index.ntotal)#xianglang检索数量
         distances, indices = self.index.search(query_vec, search_k)
 
-        results = []
+        # 收集有效 chunk_id 及对应分数
+        chunk_score_map = {}  # chunk_id -> 最高分
         for idx, dist in zip(indices[0], distances[0]):
             if idx == -1:
                 continue
@@ -143,14 +145,38 @@ class VectorStore:
                 continue
             if filter_doc_ids is not None and meta["doc_id"] not in filter_doc_ids:
                 continue
-            results.append({
-                "faiss_index": faiss_id,
-                "score": float(1 / (1 + dist))
-            })
-            if len(results) >= top_k:
-                break
-        return results
+            chunk_id = meta["chunk_id"]
+            score = float(1 / (1 + dist))
+            # 保留最高分（同一 chunk 可能被多次命中）
+            if chunk_id not in chunk_score_map or score > chunk_score_map[chunk_id]:
+                chunk_score_map[chunk_id] = score
 
+        if not chunk_score_map:
+            return []
+
+        # 批量查询数据库
+        async with AsyncSessionLocal() as db:
+            stmt = select(Chunk.id, Chunk.content, Chunk.extra_metadata).where(
+                Chunk.id.in_(list(chunk_score_map.keys()))
+            )
+            res = await db.execute(stmt)
+            rows = res.all()
+
+        # 组装结果，保留原始 top_k 并排序
+        results = []
+        for row in rows:
+            chunk_id = str(row[0])
+            score = chunk_score_map.get(chunk_id, 0)
+            results.append({
+                "id": chunk_id,
+                "content": row[1],
+                "score": score,
+                "extra_metadata": row[2] or {}
+            })
+
+        # 按分数降序排列，取 top_k
+        results.sort(key=lambda x: x["score"], reverse=True)
+        return results[:top_k]
     # ---------- 删除（逻辑删除） ----------
     def delete_by_doc_id(self, doc_id: str):
         """逻辑删除整个文档的所有向量（通过反向索引 O(1) 查找）"""
@@ -240,8 +266,12 @@ class VectorStore:
                         self.doc_to_faiss[doc_id].add(faiss_id)
                         self.next_id = max(self.next_id, faiss_id + 1)
                         recovered += 1
-                except Exception:
-                    pass
+                except json.JSONDecodeError as e:
+                    logger.warning(f"WAL恢复时遇到无效JSON行: {line.strip()}, 错误: {e}")
+                except KeyError as e:
+                    logger.warning(f"WAL恢复时缺少必要字段: {line.strip()}, 错误: {e}")
+                except Exception as e:
+                    logger.error(f"WAL恢复时遇到未知错误: {line.strip()}, 错误: {e}")
         if recovered > 0:
             self._save()
             self._clear_wal()
@@ -251,4 +281,4 @@ class VectorStore:
 
     def count(self) -> int:
         """返回当前已持久化的向量数量（FAISS 索引中的实际条目数）"""
-        return self.index.ntotal
+        return self.index.ntotal + len(self.buffer_embeddings)
