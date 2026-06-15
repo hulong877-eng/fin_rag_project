@@ -23,15 +23,21 @@ class RerankerService:
         return cls._instance
 
     def __init__(self):
-        pass
+        if getattr(self, '_initialized', False):
+            return
+        self._initialized = True
 
-    def _ensure_loaded(self):
-        """首次调用时加载模型（延迟加载，避免 import 阶段触发）"""
+    def _ensure_loaded(self) -> bool:
+        """首次调用时加载模型（延迟加载，避免 import 阶段触发）。返回 True 表示模型可用。"""
         if not getattr(config, "ENABLE_RERANKER", False):
-            return
+            return False
         if self._model is not None:
-            return
-        self._load_model()
+            return True
+        try:
+            self._load_model()
+            return True
+        except Exception:
+            return False
 
     def _load_model(self):
         """懒加载模型（全局只加载1次）"""
@@ -63,10 +69,10 @@ class RerankerService:
         if len(chunks) == 0:
             return chunks
 
-        self._ensure_loaded()
+        if not self._ensure_loaded():
+            return chunks
 
         loop = asyncio.get_running_loop()
-        # 异步执行，不阻塞主服务
         return await loop.run_in_executor(
             None, self._sync_rerank, query, chunks, top_n
         )

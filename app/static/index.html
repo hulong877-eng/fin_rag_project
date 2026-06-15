@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>金融制度问答系统</title>
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked@9.1.6/marked.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
@@ -16,7 +16,8 @@
         .tab.active { background: rgba(255,255,255,0.3); }
         .tab:hover { background: rgba(255,255,255,0.25); }
         .main-content { flex: 1; overflow: hidden; display: flex; }
-        .chat-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .chat-panel { flex: 1; display: none; flex-direction: column; overflow: hidden; }
+        .chat-panel.active { display: flex; }
         .chat-container { flex: 1; overflow-y: auto; padding: 20px; background: #f8f9fa; }
         .message { margin-bottom: 16px; display: flex; }
         .message.user { justify-content: flex-end; }
@@ -89,7 +90,10 @@
         .chunk-item { background: #f8f9fa; border-radius: 8px; padding: 12px; margin-bottom: 12px; border: 1px solid #eee; }
         .chunk-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
         .chunk-index { font-weight: 600; color: #667eea; font-size: 14px; }
-        .chunk-preview { font-size: 13px; color: #555; max-height: 60px; overflow: hidden; text-overflow: ellipsis; white-space: pre-wrap; margin-bottom: 8px; }
+        .chunk-preview { font-size: 13px; color: #555; white-space: pre-wrap; margin-bottom: 4px; line-height: 1.5; }
+        .chunk-preview.collapsed { max-height: 60px; overflow: hidden; }
+        .chunk-expand-btn { display: inline-block; font-size: 12px; color: #667eea; cursor: pointer; margin-bottom: 8px; user-select: none; }
+        .chunk-expand-btn:hover { text-decoration: underline; }
         .tag-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
         .tag-badge { display: inline-flex; align-items: center; background: #e8ebff; color: #4a4dc9; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; }
         .tag-badge .remove-tag { margin-left: 6px; cursor: pointer; font-weight: bold; color: #999; }
@@ -108,17 +112,41 @@
         .tag-filter-row button { padding: 6px 14px; border-radius: 6px; font-size: 13px; }
         .processing-time { font-size: 11px; color: #999; margin-left: 12px; }
         .source-references {
-            margin-top: 12px;
+            margin-top: 16px;
             background: #f9f9ff;
+            border-left: 3px solid #4a6cf7;
             border-radius: 8px;
-            padding: 12px 16px;
+            padding: 14px 16px;
             font-size: 13px;
             color: #444;
         }
-        .source-references hr {
-            display: none;
-        }
+        .source-title { font-weight: 600; font-size: 14px; color: #333; margin-bottom: 10px; }
+        .source-item { padding: 4px 0; line-height: 1.6; }
+        .source-item .source-num { color: #4a6cf7; font-weight: 600; margin-right: 6px; }
         .chunk-breadcrumb { font-size: 11px; color: #8e6abf; margin-bottom: 6px; }
+        .tags-panel { flex: 1; display: none; flex-direction: column; overflow: hidden; max-width: 750px; margin: 0 auto; width: 100%; }
+        .tags-panel.active { display: flex; }
+        .tags-header { padding: 16px 20px; background: #f8f9fa; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+        .tags-header h3 { font-size: 14px; font-weight: 600; color: #333; }
+        .tags-content { flex: 1; overflow-y: auto; padding: 20px; }
+        .tags-add-section { margin-bottom: 20px; padding: 16px; background: #f8f9fa; border-radius: 8px; border: 1px solid #eee; }
+        .tags-add-section h4 { font-size: 14px; color: #333; margin: 0 0 12px 0; }
+        .tags-add-row { display: flex; gap: 8px; }
+        .tags-add-row input { flex: 1; padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; }
+        .tag-filter-cloud { display: flex; flex-wrap: wrap; margin-bottom: 16px; padding: 12px; background: #fafafa; border-radius: 8px; border: 1px solid #eee; max-height: 90px; overflow: hidden; position: relative; }
+        .tag-filter-cloud.expanded { max-height: none; }
+        .tag-filter-cloud .tf-label { font-size: 13px; color: #888; margin-right: 8px; line-height: 30px; }
+        .tag-filter-badge { display: inline-flex; align-items: center; padding: 5px 14px; border: 1px solid #ddd; border-radius: 20px; font-size: 13px; cursor: pointer; margin: 0 6px 6px 0; transition: all 0.2s; user-select: none; background: #fff; }
+        .tag-filter-badge:hover { border-color: #667eea; }
+        .tag-filter-badge.selected { background: #667eea; color: #fff; border-color: #667eea; }
+        .global-chunk-item { background: #fff; border-radius: 8px; padding: 12px; margin-bottom: 12px; border: 1px solid #eee; }
+        .global-chunk-meta { font-size: 13px; color: #555; margin-bottom: 6px; font-weight: 500; }
+        .chunk-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+        .pagination { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 16px; padding: 12px 0; }
+        .pagination span { font-size: 13px; color: #666; }
+        .pagination button { padding: 6px 16px; font-size: 13px; border: 1px solid #ccc; border-radius: 6px; background: #f5f5f5; cursor: pointer; color: #333; }
+        .pagination button:hover:not(:disabled) { background: #e8ebff; border-color: #4a4dc9; color: #4a4dc9; }
+        .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
     </style>
 </head>
 <body>
@@ -128,6 +156,7 @@
             <div class="tabs">
                 <div class="tab active" data-tab="chat">聊天</div>
                 <div class="tab" data-tab="docs">文档管理</div>
+                <div class="tab" data-tab="tags">标签管理</div>
             </div>
         </div>
         <div class="main-content">
@@ -137,7 +166,7 @@
                 </div>
                 <div class="input-area">
                     <div class="input-row">
-                        <div class="topk-group"><span class="topk-label">检索文档数:</span><input type="number" id="top-k-input" value="5" min="1"></div>
+                        <div class="topk-group"><span class="topk-label">TopK:</span><input type="number" id="top-k-input" value="5" min="1"></div>
                         <input type="text" id="question-input" placeholder="请输入您的问题..." autocomplete="off">
                         <button id="send-btn">发送</button>
                     </div>
@@ -156,13 +185,29 @@
                 </div>
                 <input type="file" id="file-input" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" multiple onchange="handleFileSelect(event)">
                 <div class="upload-area" id="upload-area" onclick="document.getElementById('file-input').click()">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    <svg>...</svg>
                     <p>点击或拖拽文件到此处上传</p>
                     <small>支持 PDF、DOCX、TXT、PNG、JPG 格式，单文件最大 10MB</small>
-                    <div class="upload-progress" id="upload-progress" style="display: none;">
-                        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
-                        <div class="upload-status" id="upload-status"></div>
+                </div>
+                <div class="upload-progress" id="upload-progress" style="display: none;">
+                    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+                    <div class="upload-status" id="upload-status"></div>
+                </div>
+            </div>
+            <div class="tags-panel" id="tags-panel">
+                <div class="tags-header"><h3>全局标签管理</h3></div>
+                <div class="tags-content">
+                    <div class="tags-add-row">
+                        <input type="text" id="global-tag-input" placeholder="输入新标签名称...">
+                        <button onclick="createGlobalTag()">➕ 添加标签</button>
                     </div>
+                    <div class="tag-filter-cloud" id="global-tag-cloud">
+                        <span class="tf-label">🏷️ 筛选：</span>
+                        <span style="color:#999;font-size:13px;">暂无标签</span>
+                    </div>
+                    <span id="tag-cloud-toggle" class="tag-filter-badge" style="color:#667eea;border-color:#667eea;display:none;" onclick="toggleTagCloud()">展开 ▼</span>
+                    <button onclick="doTagFilterSearch()" style="margin-left:8px;padding:6px 20px;border-radius:6px;font-size:14px;background:#667eea;color:#fff;border:none;">🔍 搜索</button>
+                    <div id="global-chunks-list"><p style="text-align:center;color:#999;">加载中...</p></div>
                 </div>
             </div>
         </div>
@@ -198,12 +243,16 @@
                 document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
                 document.getElementById('chat-panel').classList.remove('active');
                 document.getElementById('docs-panel').classList.remove('active');
+                document.getElementById('tags-panel').classList.remove('active');
                 tab.classList.add('active');
                 if (tab.dataset.tab === 'chat') {
                     document.getElementById('chat-panel').classList.add('active');
-                } else {
+                } else if (tab.dataset.tab === 'docs') {
                     document.getElementById('docs-panel').classList.add('active');
                     loadDocuments();
+                } else if (tab.dataset.tab === 'tags') {
+                    document.getElementById('tags-panel').classList.add('active');
+                    loadGlobalTags();
                 }
             });
         });
@@ -211,8 +260,24 @@
         fetch('/api/chat/status').then(res => res.json()).then(data => { docCountSpan.textContent = data.count; });
 
         sendBtn.addEventListener('click', sendQuestion);
-        questionInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendQuestion(); });
         topKInput.addEventListener('blur', () => { let val = parseInt(topKInput.value); if (isNaN(val)||val<1) topKInput.value=3; });
+
+
+        function parseSourceReferences(src, mainContent) {
+            const srcLines = src.split(/\n/).filter(l => /^\s*$$\d+$$/.test(l));
+            if (srcLines.length === 0) return { mainContent, sourceHtml: '' };
+            const numMap = {};
+            const items = srcLines.map((line, seq) => {
+                const m = line.trim().match(/^$$(\d+)$$/);
+                const orig = m ? m[1] : (seq + 1);
+                numMap[orig] = seq + 1;
+                const cleaned = line.trim().replace(/^$$\d+$$\s*/, '');
+                return `<div class="source-item"><span class="source-num">[${seq+1}]</span>${cleaned}</div>`;
+            }).join('');
+            const sourceHtml = `<div class="source-references"><div class="source-title">📚 溯源</div>${items}</div>`;
+            mainContent = mainContent.replace(/$$(\d+)$$/g, (m, n) => numMap[n] ? `[${numMap[n]}]` : m);
+            return { mainContent, sourceHtml };
+        }
 
         async function sendQuestion() {
             const question = questionInput.value.trim();
@@ -259,9 +324,54 @@
                     chatContainer.scrollTop = chatContainer.scrollHeight;
                 }
 
-                // 流式结束，替换引用编号 → 渲染 Markdown（溯源已由 LLM 在答案后生成）
-                const processed = fullResponse.replace(/资料(\d+)/g, '[$1]');
-                contentDiv.innerHTML = marked.parse(processed);
+                // 流式结束，拆分正文和溯源，编号重映射为连续 [1][2][3]...
+                let mainContent = fullResponse;
+                let sourceHtml = '';
+                let sepIdx = fullResponse.lastIndexOf('\n---');
+                if (sepIdx <= 0) {
+                    const lines = fullResponse.split('\n');
+                    let srcStart = lines.length;
+                    for (let i = lines.length - 1; i >= 0; i--) {
+                        if (/^\s*$$\d+$$/.test(lines[i])) { srcStart = i; }
+                        else if (srcStart < lines.length && lines[i].trim() !== '') { break; }
+                    }
+                    if (srcStart < lines.length) {
+                        mainContent = lines.slice(0, srcStart).join('\n').trim();
+                        let src = lines.slice(srcStart).join('\n').trim();
+                        const result = parseSourceReferences(src, mainContent);
+                        mainContent = result.mainContent;
+                        sourceHtml = result.sourceHtml;
+                    }
+                }
+                if (sourceHtml === '' && sepIdx > 0) {
+                    mainContent = fullResponse.substring(0, sepIdx).trim();
+                    let src = fullResponse.substring(sepIdx + 1).replace(/^---+\s*/, '').trim();
+                    const result = parseSourceReferences(src, mainContent);
+                    mainContent = result.mainContent;
+                    sourceHtml = result.sourceHtml;
+                }
+                // --- 分隔符存在的正常路径
+                if (sourceHtml === '' && sepIdx > 0) {
+                    mainContent = fullResponse.substring(0, sepIdx).trim();
+                    let src = fullResponse.substring(sepIdx + 1).replace(/^---+\s*/, '').trim();
+                    const srcLines = src.split(/\n/).filter(l => /^\s*\[\d+\]/.test(l));
+                    if (srcLines.length > 0) {
+                        const numMap = {};
+                        const items = srcLines.map((line, seq) => {
+                            const m = line.trim().match(/^\[(\d+)\]/);
+                            const orig = m ? m[1] : (seq + 1);
+                            numMap[orig] = seq + 1;
+                            const cleaned = line.trim().replace(/^\[\d+\]\s*/, '');
+                            return `<div class="source-item"><span class="source-num">[${seq+1}]</span>${cleaned}</div>`;
+                        }).join('');
+                        sourceHtml = `<div class="source-references"><div class="source-title">📚 溯源</div>${items}</div>`;
+                        mainContent = mainContent.replace(/\[(\d+)\]/g, (m, n) => numMap[n] ? `[${numMap[n]}]` : m);
+                    }
+                }
+                const processed = mainContent.replace(/资料(\d+)/g, '[$1]');
+                const rendered = (typeof marked !== 'undefined' && marked.parse)
+                    ? marked.parse(processed) : `<pre>${escapeHtml(processed)}</pre>`;
+                contentDiv.innerHTML = rendered + sourceHtml;
                 chatContainer.scrollTop = chatContainer.scrollHeight;
                 const elapsed = ((performance.now() - startTime) / 1000).toFixed(1);
                 document.getElementById('proc-time').textContent = `(${elapsed}s)`;
@@ -301,45 +411,58 @@
 
         function escapeHtml(text) { return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
-        // 文档列表加载（含标签按钮）
         async function loadDocuments() {
+            const list = document.getElementById('docs-list');
             try {
                 const res = await fetch('/api/documents/list');
                 const data = await res.json();
-                const list = document.getElementById('docs-list');
-                if (data.total===0) {
-                    list.innerHTML = `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><p>暂无文档</p></div>`;
+                if (data.total === 0) {
+                    list.innerHTML = `<div class="empty-state">...暂无文档...</div>`;
                     return;
                 }
                 list.innerHTML = data.documents.map(doc => {
-                    const displayName = doc.original_name || doc.filename;
-                    return `
-                    <div class="doc-item">
-                        <div class="doc-name" title="${escapeHtml(displayName)}">${escapeHtml(displayName)}</div>
-                        <div class="doc-meta"><span>${formatFileSize(doc.size)} · ${doc.chunks_count||0} 块</span><span>${formatDate(doc.upload_time)}</span></div>
-                        <div class="doc-actions">
-                            <div class="doc-action tag" onclick="openTagModal('${doc.id}','${escapeHtml(displayName)}')" title="标签管理">🏷️</div>
-                            <div class="doc-action delete" onclick="deleteDocument('${escapeHtml(doc.filename)}')" title="删除">✕</div>
-                        </div>
+                const displayName = doc.original_name || doc.filename;
+                return `<div class="doc-item" data-doc-id="${doc.id}" data-doc-name="${escapeHtml(displayName)}" onclick="openTagModal(this.dataset.docId, this.dataset.docName)">
+                    <div class="doc-info">
+                        <div class="doc-name">${escapeHtml(displayName)}</div>
+                        <div class="doc-meta">${doc.chunks_count} 个文本块</div>
                     </div>
-                `}).join('');
-            } catch(e) { showToast('加载文档列表失败: '+e.message); }
+                    <div class="doc-actions">
+                        <div class="doc-action tag" onclick="event.stopPropagation();openTagModal(this.closest('.doc-item').dataset.docId, this.closest('.doc-item').dataset.docName)" title="管理标签">🏷</div>
+                        <div class="doc-action delete" data-filename="${escapeHtml(doc.filename)}" onclick="deleteDocument(this.dataset.filename)" title="删除">✕</div>
+                    </div>
+                </div>`;
+            }).join('');
+            } catch(e) {
+                list.innerHTML = `<p style="text-align:center;color:red;">加载失败: ${escapeHtml(e.message)}</p>`;
+            }
         }
-
-        function formatFileSize(bytes) { if(bytes<1024) return bytes+' B'; if(bytes<1024*1024) return (bytes/1024).toFixed(1)+' KB'; return (bytes/(1024*1024)).toFixed(1)+' MB'; }
-        function formatDate(dateStr) { const d=new Date(dateStr); return d.toLocaleDateString('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}); }
-
         async function handleFileSelect(event) {
             const files = event.target.files; if(!files||files.length===0) return;
             const prog = document.getElementById('upload-progress'); const fill = document.getElementById('progress-fill'); const status = document.getElementById('upload-status');
             document.getElementById('upload-area').style.display='none'; prog.style.display='block';
-            let success=0, fail=0;
-            for(let i=0;i<files.length;i++) {
-                fill.style.width = `${((i+1)/files.length)*100}%`; status.textContent=`正在上传: ${files[i].name} (${i+1}/${files.length})`;
-                try { await uploadFile(files[i]); success++; } catch(e) { fail++; showToast(`上传失败: ${files[i].name} - ${e.message}`); }
+
+            let uploadOk = true;
+            if (files.length === 1) {
+                fill.style.width = '50%'; status.textContent = `正在上传: ${files[0].name}`;
+                try { await uploadFile(files[0]); status.textContent = '上传完成'; }
+                catch(e) { status.textContent = `上传失败: ${e.message}`; uploadOk = false; }
+            } else {
+                // 多文件：批量上传，全部完成后再重建 BM25
+                fill.style.width = '50%'; status.textContent = `正在上传 ${files.length} 个文件...`;
+                const fd = new FormData();
+                for (const f of files) fd.append('files', f);
+                try {
+                    const res = await fetch('/api/documents/upload-batch', { method: 'POST', body: fd });
+                    const data = await res.json();
+                    status.textContent = `上传完成: ${data.summary.success} 成功, ${data.summary.failed} 失败`;
+                } catch(e) { status.textContent = `上传失败: ${e.message}`; }
             }
-            status.textContent=`上传完成: ${success} 成功, ${fail} 失败`;
-            setTimeout(()=>{ document.getElementById('upload-area').style.display='block'; prog.style.display='none'; fill.style.width='0'; status.textContent=''; },2000);
+
+            fill.style.width = '100%';
+            if (uploadOk) {
+                setTimeout(()=>{ document.getElementById('upload-area').style.display='block'; prog.style.display='none'; fill.style.width='0'; status.textContent=''; },2000);
+            }
             fetch('/api/chat/status').then(r=>r.json()).then(d=>{docCountSpan.textContent=d.count;});
             if(document.querySelector('.tab.active').dataset.tab==='docs') loadDocuments();
             event.target.value='';
@@ -384,7 +507,7 @@
             body.innerHTML = '<p style="text-align:center;color:#666;">加载中...</p>';
             try {
                 const [chunksRes, tagsRes] = await Promise.all([
-                    fetch(`/api/documents/${docId}/chunks`),
+                    fetch(`/api/documents/${docId}/chunks?page=1&page_size=200`),
                     fetch('/api/tags')
                 ]);
                 if (!chunksRes.ok) throw new Error('获取块列表失败');
@@ -411,14 +534,21 @@
                 filteredChunks.forEach((chunk, idx) => {
                     const tags = chunk.tags || [];
                     const breadcrumb = chunk.breadcrumb || '';
+                    const fullContent = chunk.content || (chunk.content_preview || '');
+                    const shouldCollapse = (fullContent || '').length > 120;
+                    const previewContent = shouldCollapse ? (fullContent || '').substring(0, 120) : fullContent;
                     const tagBadges = tags.map(t => 
-                        `<span class="tag-badge">${escapeHtml(t.name)}<span class="remove-tag" onclick="removeTag('${chunk.id}','${escapeHtml(t.name)}')">✕</span></span>`
+                        `<span class="tag-badge">${escapeHtml(t.name)}<span class="remove-tag" onclick="removeTag('${chunk.id}','${t.id}')">✕</span></span>`
                     ).join('');
+                    const expandBtn = shouldCollapse 
+                        ? `<div class="chunk-expand-btn" onclick="toggleExpandChunk(this)">展开全部</div>`
+                        : '';
                     html += `
                         <div class="chunk-item">
-                            <div class="chunk-header"><span class="chunk-index">#${chunk.chunk_index||idx+1}</span></div>
+                            <div class="chunk-header"><span class="chunk-index">#${chunk.chunk_index != null ? chunk.chunk_index : idx+1}</span></div>
                             ${breadcrumb ? `<div class="chunk-breadcrumb">📄 ${escapeHtml(breadcrumb)}</div>` : ''}
-                            <div class="chunk-preview">${escapeHtml(chunk.content_preview || chunk.content?.substring(0,80) || '')}</div>
+                            <div class="chunk-preview${shouldCollapse ? ' collapsed' : ''}" data-full="${escapeHtml(fullContent)}">${escapeHtml(previewContent)}</div>
+                            ${expandBtn}
                             <div class="tag-list" id="tags-${chunk.id}">${tagBadges || '<span style="color:#999;font-size:12px;">暂无标签</span>'}</div>
                             <div class="add-tag-section">
                                 <select id="tag-select-${chunk.id}" style="flex:1;"><option value="">选择标签...</option>
@@ -432,7 +562,7 @@
                 });
                 // 标签库管理
                 html += `<div class="tag-manage-section"><h4>📋 标签库</h4><div class="tag-manage-list">` +
-                    allTags.map(t => `<span class="tag-manage-badge">${escapeHtml(t.name)}<span class="tag-del-btn" onclick="deleteTagFromDict('${escapeHtml(t.name)}')" title="从标签库删除">✕</span></span>`).join('') +
+                    allTags.map(t => `<span class="tag-manage-badge">${escapeHtml(t.name)}<span class="tag-del-btn" onclick="deleteTagFromDict('${escapeHtml(t.name)}','${t.id}')" title="从标签库删除">✕</span></span>`).join('') +
                     (allTags.length===0 ? '<span style="color:#999;font-size:12px;">暂无标签</span>' : '') +
                     '</div></div>';
                 body.innerHTML = html;
@@ -455,25 +585,19 @@
                 if (currentDocId) loadChunkTags(currentDocId);
             } catch(e) { showToast('添加标签失败: '+e.message); }
         }
-        async function removeTag(chunkId, tagName) {
-            if (!confirm(`确定要移除标签 "${tagName}" 吗？`)) return;
+        async function removeTag(chunkId, tagId) {
+            if (!confirm(`确定要移除该标签吗？`)) return;
             try {
-                const res = await fetch(`/api/chunks/${chunkId}/tags/${encodeURIComponent(tagName)}`, {method:'DELETE'});
+                const res = await fetch(`/api/chunks/${chunkId}/tags/${tagId}`, {method:'DELETE'});
                 if (!res.ok) { const err=await res.json(); throw new Error(err.detail||'删除失败'); }
                 if (currentDocId) loadChunkTags(currentDocId);
             } catch(e) { showToast('删除标签失败: '+e.message); }
         }
-        async function deleteTagFromDict(tagName) {
+        async function deleteTagFromDict(tagName, tagId) {
             if (!confirm(`确定要从标签库中永久删除 "${tagName}" 吗？所有关联也会被移除。`)) return;
             try {
-                const listRes = await fetch('/api/tags');
-                if (!listRes.ok) throw new Error('获取标签列表失败');
-                const listData = await listRes.json();
-                const tags = listData.tags || [];
-                const found = tags.find(t => t.name === tagName);
-                if (!found) throw new Error('标签不存在');
-                const delRes = await fetch(`/api/tags/${found.id}`, {method:'DELETE'});
-                if (!delRes.ok) { const err=await delRes.json(); throw new Error(err.detail||'删除失败'); }
+                const delRes = await fetch(`/api/tags/${tagId}`, {method:'DELETE'});
+                if (!delRes.ok) { const err = await delRes.json(); throw new Error(err.detail||'删除失败'); }
                 showToast(`标签 "${tagName}" 已删除`);
                 if (currentDocId) loadChunkTags(currentDocId);
             } catch(e) { showToast('删除标签失败: '+e.message); }
@@ -481,6 +605,164 @@
         function applyTagFilter() {
             const sel = document.getElementById('tag-filter-select');
             if (sel && currentDocId) loadChunkTags(currentDocId, sel.value);
+        }
+
+        function toggleExpandChunk(btn) {
+            const previewDiv = btn.previousElementSibling;
+            const isCollapsed = previewDiv.classList.contains('collapsed');
+            if (isCollapsed) {
+                previewDiv.textContent = previewDiv.dataset.full || '';
+                previewDiv.classList.remove('collapsed');
+                btn.textContent = '收起';
+            } else {
+                previewDiv.textContent = (previewDiv.dataset.full || '').substring(0, 120);
+                previewDiv.classList.add('collapsed');
+                btn.textContent = '展开全部';
+            }
+        }
+
+        let selectedTagNames = new Set();
+        let globalPage = 1;
+        let cachedTags = null;
+        async function loadGlobalChunks(page = 1) {
+            globalPage = page;
+            const list = document.getElementById('global-chunks-list');
+            list.innerHTML = '<p style="text-align:center;color:#999;">加载中...</p>';
+            try {
+                let url;
+                if (selectedTagNames.size > 0) {
+                    url = `/api/chunks/by-tags?tag_names=${encodeURIComponent([...selectedTagNames].join(','))}&page=${page}&page_size=100`;
+                } else {
+                    url = `/api/chunks/all?page=${page}&page_size=100`;
+                }
+                const res = await fetch(url);
+                const data = await res.json();
+                const chunks = data.chunks || [];
+                if (chunks.length === 0) {
+                    list.innerHTML = '<p style="text-align:center;color:#999;">暂无匹配的 chunk</p>';
+                    return;
+                }
+                let html = chunks.map(chunk => {
+                    const tags = chunk.tags || [];
+                    const breadcrumb = chunk.breadcrumb || '';
+                    const fullContent = chunk.content || '';
+                    const shouldCollapse = fullContent.length > 120;
+                    const previewContent = shouldCollapse ? fullContent.substring(0, 120) : fullContent;
+                    const tagBadges = tags.map(t =>
+                        `<span class="tag-badge">${escapeHtml(t.name)}</span>`
+                    ).join('');
+                    const expandBtn = shouldCollapse
+                        ? `<div class="chunk-expand-btn" onclick="toggleExpandChunk(this)">展开全部</div>`
+                        : '';
+                    return `<div class="global-chunk-item">
+                        <div class="global-chunk-meta">
+                            📄 ${escapeHtml(chunk.doc_name || '未知')} · Chunk #${chunk.chunk_index}
+                            ${breadcrumb ? `<span style="color:#999;font-size:11px;">${escapeHtml(breadcrumb)}</span>` : ''}
+                        </div>
+                        <div class="chunk-preview${shouldCollapse ? ' collapsed' : ''}" data-full="${escapeHtml(fullContent)}">${escapeHtml(previewContent)}</div>
+                        ${expandBtn}
+                        <div class="chunk-tags">${tagBadges || '<span style="color:#ccc;font-size:11px;">无标签</span>'}</div>
+                    </div>`;
+                }).join('');
+
+                const totalPages = Math.ceil(data.total / data.page_size);
+                html += `<div class="pagination">`;
+                html += `<button onclick="loadGlobalChunks(${page-1})" ${page<=1?'disabled':''}>上一页</button>`;
+                html += `<span>第 ${page} / ${totalPages} 页（共 ${data.total} 条）</span>`;
+                html += `<button onclick="loadGlobalChunks(${page+1})" ${page>=totalPages?'disabled':''}>下一页</button>`;
+                html += `</div>`;
+                list.innerHTML = html;
+            } catch(e) {
+                list.innerHTML = `<p style="text-align:center;color:red;">加载失败: ${escapeHtml(e.message)}</p>`;
+            }
+        }
+
+        function renderTagCloud(tags) {
+            const cloud = document.getElementById('global-tag-cloud');
+            if (tags.length === 0) {
+                cloud.innerHTML = '<span class="tf-label">🏷️ 筛选：</span><span style="color:#999;font-size:13px;">暂无标签</span>';
+                return;
+            }
+            cloud.innerHTML = '<span class="tf-label">🏷️ 筛选：</span>' +
+                tags.map(t => {
+                    const sel = selectedTagNames.has(t.name) ? ' selected' : '';
+                    return `<span class="tag-filter-badge${sel}" onclick="toggleTagFilter('${escapeHtml(t.name)}')">${escapeHtml(t.name)}</span>`;
+                }).join('') +
+                (selectedTagNames.size > 0 ? `<span class="tag-filter-badge" style="color:#999;border-style:dashed;" onclick="clearTagFilter()">✕ 清除</span>` : '');
+            const toggle = document.getElementById('tag-cloud-toggle');
+            if (toggle) toggle.style.display = 'inline-block';
+        }
+
+        function toggleTagFilter(tagName) {
+            if (selectedTagNames.has(tagName)) {
+                selectedTagNames.delete(tagName);
+            } else {
+                selectedTagNames.add(tagName);
+            }
+            renderTagCloudFromCache();
+        }
+
+        function clearTagFilter() {
+            selectedTagNames.clear();
+            renderTagCloudFromCache();
+        }
+
+        function doTagFilterSearch() {
+            globalPage = 1;
+            loadGlobalChunks(1);
+        } 
+
+        function toggleTagCloud() {
+            const cloud = document.getElementById('global-tag-cloud');
+            const btn = document.getElementById('tag-cloud-toggle');
+            if (cloud.classList.contains('expanded')) {
+                cloud.classList.remove('expanded');
+                if (btn) btn.textContent = '展开 ▼';
+            } else {
+                cloud.classList.add('expanded');
+                if (btn) btn.textContent = '收起 ▲';
+            }
+        }
+
+        async function loadGlobalTags() {
+            try {
+                const res = await fetch('/api/tags');
+                const data = await res.json();
+                cachedTags = data.tags || [];
+                renderTagCloud(cachedTags);
+                await loadGlobalChunks();
+            } catch(e) { console.error('loadGlobalTags failed:', e); }
+        }
+
+
+        function renderTagCloudFromCache() {
+            if (cachedTags) {
+                renderTagCloud(cachedTags);
+                return;
+            }
+            fetch('/api/tags').then(res => res.json()).then(data => {
+                cachedTags = data.tags || [];
+                renderTagCloud(cachedTags);
+            }).catch(e => console.error('renderTagCloudFromCache failed:', e));
+        }
+
+
+        async function createGlobalTag() {
+            const input = document.getElementById('global-tag-input');
+            const name = input.value.trim();
+            if (!name) { showToast('请输入标签名称'); return; }
+            try {
+                const res = await fetch('/api/tags', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name })
+                });
+                if (!res.ok) { const err = await res.json(); throw new Error(err.detail || '添加失败'); }
+                showToast(`添加成功`);
+                cachedTags = null;
+                input.value = '';
+                loadGlobalTags();
+            } catch(e) { showToast('添加标签失败: '+e.message); }
         }
     </script>
 </body>

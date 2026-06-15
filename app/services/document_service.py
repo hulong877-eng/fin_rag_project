@@ -21,24 +21,21 @@ class DocumentService:
         file_path: str,
         original_filename: str,
         source: str = None,
-        category: str = None
+        category: str = None,
+        skip_bm25: bool = False
     ) -> Dict:
         # 1. 文件哈希去重
         with open(file_path, "rb") as f:
             file_hash = hashlib.md5(f.read()).hexdigest()
 
         async with AsyncSessionLocal() as db:
-            # 查重
             exists = await db.execute(
                 select(Document).where(Document.file_hash == file_hash)
             )
             if exists.scalar_one_or_none():
                 raise Exception("文档已存在")
 
-            # 2. Docmind 解析并分块
-            chunks_data = await self.docmind.process(file_path)
-
-            # 3. 保存文档元数据
+            # 先插入文档占位，利用数据库 UNIQUE 约束防止并发重复
             doc = Document(
                 file_name=original_filename,
                 original_name=original_filename,
@@ -46,37 +43,38 @@ class DocumentService:
                 source=source,
                 category=category,
                 file_size=os.path.getsize(file_path),
-                total_chunks=len(chunks_data)
+                total_chunks=0
             )
             db.add(doc)
-            await db.flush()
+            try:
+                await db.flush()
+            except Exception:
+                await db.rollback()
+                raise Exception("文档已存在")
 
-            # 4. 保存所有分块（id 已由 DoclingProcessor 生成为字符串形式）
+            # 2. Docmind 解析并分块
+            chunks_data = await self.docmind.process(file_path)
+
+            # 3. 更新文档元数据
+            doc.total_chunks = len(chunks_data)
+
+            # 4. 保存所有分块
             db_chunks = [Chunk(**chunk, doc_id=doc.id) for chunk in chunks_data]
             db.add_all(db_chunks)
             await db.commit()
 
-            # 5. 向量化（使用自定义 ID，不依赖 faiss_index）
+            # 5. 向量化
             texts = [c["content"] for c in chunks_data]
             chunk_ids = [str(c["id"]) for c in chunks_data]
             await ri.rag_engine.add_documents_with_ids(texts, chunk_ids, str(doc.id))
 
-            # 6. 增量更新 BM25 索引（不覆盖，保留已有文档）
-            try:
-                # 假设 BM25Index 支持 add 方法
-                if hasattr(self.bm25, 'add'):
-                    import asyncio
-                    loop = asyncio.get_running_loop()
-                    await loop.run_in_executor(None, self.bm25.add, texts, chunk_ids)
-                else:
-                    # 降级：全局重建（如果 add 不存在）
-                    logger.warning("BM25Index 无 add 方法，使用全局重建（性能较低）")
-                    await rebuild_bm25_index()
-            except Exception as e:
-                logger.error(f"BM25 索引更新失败，尝试全局重建: {e}")
-                await rebuild_bm25_index()
+            # 6. 增量更新 BM25 索引
+            if not skip_bm25:
+                import asyncio
+                loop = asyncio.get_running_loop()
+                await loop.run_in_executor(None, self.bm25.add, texts, chunk_ids)
 
-            # 7. 自动打标（非阻塞，失败不影响文档入库）
+            # 7. 自动打标
             try:
                 await self.tag_service.auto_tag_chunks(chunk_ids)
             except Exception as e:

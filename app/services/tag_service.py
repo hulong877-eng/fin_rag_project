@@ -15,6 +15,7 @@ from app.utils.logger import logger
 
 class TagService:
     def __init__(self):
+        dashscope.api_key = config.DASHSCOPE_API_KEY
         self.llm = LLMClient()              # 保留为降级方案
         self.tag_embeddings: Dict[str, np.ndarray] = {}  # 标签向量缓存
 
@@ -93,10 +94,10 @@ class TagService:
         logger.info(f"正在向量化 {len(missing)} 个新标签...")
         try:
             embeddings = await asyncio.to_thread(
-                self._get_embeddings, missing, "query"
+                self._get_embeddings, missing, "document"
             )
             for tag, emb in zip(missing, embeddings):
-                self.tag_embeddings[tag] = np.array(emb)
+                self.tag_embeddings[tag] = emb
         except Exception as e:
             logger.error(f"标签向量化失败: {e}")
 
@@ -114,7 +115,7 @@ class TagService:
             chunk_embs = await asyncio.to_thread(
                 self._get_embeddings, [text], "document"
             )
-            chunk_emb = np.array(chunk_embs[0])
+            chunk_emb = chunk_embs[0]
         except Exception as e:
             logger.error(f"片段向量化失败，降级 LLM 打标: {e}")
             return await self._classify_chunk_llm(text, tag_list)
@@ -126,11 +127,12 @@ class TagService:
             if tag_emb is None:
                 continue
             sim = self._cosine_similarity(chunk_emb, tag_emb)
-            if sim > threshold:
-                scores.append((tag, sim))
+            scores.append((tag, sim))
 
         scores.sort(key=lambda x: x[1], reverse=True)
-        return [t for t, _ in scores[:3]]
+        top3 = scores[:3]
+        logger.info(f"片段分类 Top3: {[(t, round(s, 4)) for t, s in top3]} | 阈值={threshold} | 文本前50字: {text[:50]}")
+        return [t for t, s in top3 if s >= threshold]
 
     async def _classify_chunk_llm(self, text: str, tag_list: List[str]) -> List[str]:
         """LLM 降级方案（Embedding API 不可用时回退）"""

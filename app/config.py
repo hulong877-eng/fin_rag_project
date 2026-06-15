@@ -2,7 +2,8 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv(dotenv_path=Path(__file__).resolve().parent.parent / ".env", override=True)
+load_dotenv(dotenv_path=Path(__file__).resolve().parent.parent / ".env")
+
 
 class Config:
     # 服务
@@ -12,10 +13,7 @@ class Config:
     HOST = os.getenv("HOST")
     PORT = int(os.getenv("PORT"))
 
-    HF_ENDPOINT = os.getenv("HF_ENDPOINT")
-
     ENABLE_RERANKER = os.getenv("ENABLE_RERANKER", "False").lower() == "true"
-    RERANKER_MODEL = os.getenv("RERANKER_MODEL", "BAAI/bge-reranker-base")
     RERANKER_MODEL_PATH = os.getenv("RERANKER_MODEL_PATH", "./local_models/bge-reranker-base")
     # 模型
     DASHSCOPE_API_KEY = os.getenv("DASHSCOPE_API_KEY")
@@ -25,11 +23,10 @@ class Config:
 
     # RAG
     CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "500"))
-    CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "80"))
     TOP_K = int(os.getenv("TOP_K"))
     BM25_RRF_K = int(os.getenv("BM25_RRF_K"))
     MIN_RRF_SCORE = float(os.getenv("MIN_RRF_SCORE"))
-    TAG_EMBEDDING_THRESHOLD = float(os.getenv("TAG_EMBEDDING_THRESHOLD", "0.75"))
+    TAG_EMBEDDING_THRESHOLD = float(os.getenv("TAG_EMBEDDING_THRESHOLD", "0.6"))
 
     # 文件
     UPLOAD_DIR = os.getenv("UPLOAD_DIR")
@@ -54,5 +51,7 @@ class Config:
     ALIYUN_ACCESS_KEY_ID = os.getenv("ALIYUN_ACCESS_KEY_ID")
     ALIYUN_ACCESS_KEY_SECRET = os.getenv("ALIYUN_ACCESS_KEY_SECRET")
 
+    DOCMIND_LLM_ENHANCEMENT = os.getenv("DOCMIND_LLM_ENHANCEMENT", "False").lower() == "true"
+    DOCMIND_ENHANCEMENT_MODE = os.getenv("DOCMIND_ENHANCEMENT_MODE", "")
 
 config = Config()

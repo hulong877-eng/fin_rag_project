@@ -21,7 +21,7 @@ async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
-    os.makedirs("data", exist_ok=True)
+    os.makedirs(Config.UPLOAD_DIR, exist_ok=True)
 
     bm25_ok = ri.init_rag()
     if not bm25_ok:
@@ -34,6 +34,8 @@ async def lifespan(app: FastAPI):
     app.state.rag_engine = ri.rag_engine
     app.state.chat_service = ChatService()
     app.state.document_service = DocumentService()
+    import jieba
+    jieba.initialize()
     logger.info("所有服务初始化完成")
 
     yield

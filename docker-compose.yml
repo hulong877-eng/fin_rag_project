@@ -1,11 +1,36 @@
-
 services:
+  db:
+    image: postgres:16
+    container_name: fin_rag_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: fin_rag
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fin_rag"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   rag-app:
     build: .
+    container_name: fin_rag_app
     ports:
       - "8000:8000"
     env_file:
-      - .env
+      - .env.docker
     volumes:
       - ./data:/app/data
+      - ./logs:/app/logs
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  pgdata:

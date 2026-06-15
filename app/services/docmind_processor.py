@@ -48,7 +48,7 @@ class DocMindProcessor:
         if not await loop.run_in_executor(None, self._wait_for_completion, task_id):
             raise Exception("文档智能任务未成功完成")
 
-        # 3. 获取完整结果（包含 layouts, logics.docTree 等）
+        # 3. 获取完整结果（包含 layouts 等）
         full_data = await loop.run_in_executor(None, self._fetch_full_result, task_id)
         if not full_data:
             raise Exception("获取文档智能结果失败")
@@ -59,12 +59,12 @@ class DocMindProcessor:
         if not slice_result or "chunkService" not in slice_result:
             raise Exception("文档切片API返回无效")
 
-        # 5. 转换为 Chunk 字典（使用 docTree 构建路径缓存）
+        # 5. 转换为 Chunk 字典
         chunks = self._convert_slice_result_to_chunks(slice_result, full_data)
-        logger.info(f"文档智能处理完成：{file_path}，生成块数={len(chunks)}")
+        logger.info(f"文档智能处理完成：{os.path.normpath(file_path)}，生成块数={len(chunks)}")
         return chunks
 
-    # ---------- 提交与等待（保持不变） ----------
+    #提交与等待
     def _submit_task(self, file_path: str) -> Optional[str]:
         try:
             client = self._get_client()
@@ -127,7 +127,7 @@ class DocMindProcessor:
                         break
                     data = response.body.data
                     if layout_num == 0:
-                        # 第一次请求拿到完整结构（包含 logics 等）
+                        # 第一次请求拿到完整结构
                         full_data = self._to_dict(data)
                     # 提取 layouts（可能分页）
                     if isinstance(data, dict):
@@ -158,63 +158,10 @@ class DocMindProcessor:
         logger.warning(f"_to_dict 收到非预期类型: {type(obj)}")
         return {}
 
-    # ---------- 核心：构建 uniqueId -> 标题路径 的缓存（基于 docTree） ----------
-    def _build_path_cache_from_doctree(self, full_data: Dict) -> Dict[str, List[str]]:
-        """
-        使用 logics.docTree 构建每个 uniqueId 对应的标题路径列表。
-        返回: { uniqueId: ["章标题", "节标题", "条标题"] }
-        """
-        logics = full_data.get('logics')
-        if not logics:
-            logger.warning("full_data 中缺少 logics 字段，无法使用 docTree 构建标题路径")
-            return {}
-        doc_tree = logics.get('docTree')
-        if not doc_tree:
-            logger.warning("logics 中缺少 docTree 字段")
-            return {}
-
-        # 构建一个快速查找 layout 文本的映射（用于从 layoutId 获取标题文本）
-        layouts = full_data.get('layouts', [])
-        layout_text_map = {}
-        for lay in layouts:
-            uid = lay.get('uniqueId')
-            if uid:
-                text = lay.get('text') or lay.get('markdownContent') or ''
-                layout_text_map[uid] = text
-
-        path_cache = {}
-        # 深度优先遍历 docTree（限制递归深度防止栈溢出）
-        def traverse(node: dict, current_path: List[str], depth: int = 0):
-            if depth > 20:
-                return
-            node_id = node.get('id')          # 这是节点 id，可能对应 layoutId
-            node_type = node.get('type')
-            layout_id = node.get('layoutId')   # 对应 layout 的 uniqueId
-
-            # 确定标题文本：优先用 node 自带的标题，否则从 layout 中取
-            node_title = node.get('title')     # docTree 节点可能自带标题
-            title_text = node_title if node_title else layout_text_map.get(layout_id, '')
-
-            # 如果当前节点是标题（type 可能为 'Title'）且标题非空，则加入路径
-            new_path = current_path.copy()
-            if title_text and node_type in ('Title', 'title', 'heading', '段落标题'):
-                new_path.append(title_text)
-
-            # 将路径记录到所有关联的 layoutId（如果存在）
-            if layout_id:
-                path_cache[layout_id] = new_path
-
-            # 递归处理子节点
-            for child in node.get('children', []):
-                traverse(child, new_path, depth + 1)
-
-        traverse(doc_tree, [])
-        return path_cache
-
-    # ---------- 备选方案：基于 layouts 的 level 构建缓存（当 docTree 缺失时） ----------
+    #基于 layouts 的 level 构建缓存
     def _build_path_cache_from_layouts(self, full_data: Dict) -> Dict[str, List[str]]:
         """
-        当 docTree 不可用时，通过遍历 layouts 的 level 构建路径缓存（降级方案）。
+        通过遍历 layouts 的 level 构建路径缓存。
         """
         layouts = full_data.get('layouts', [])
         if not layouts:
@@ -253,15 +200,9 @@ class DocMindProcessor:
 
     # ---------- 将切片结果转换为 Chunk 字典 ----------
     def _convert_slice_result_to_chunks(self, slice_result: Dict, full_data: Dict) -> List[Dict]:
-        """
-        使用 docTree 构建的路径缓存为每个切片填充章节/条款信息。
-        如果 docTree 不可用，自动降级到基于 layouts 的方案。
-        """
-        # 优先尝试 docTree 方案
-        path_cache = self._build_path_cache_from_doctree(full_data)
-        if not path_cache:
-            logger.warning("docTree 路径构建失败，降级使用 layouts 方案")
-            path_cache = self._build_path_cache_from_layouts(full_data)
+        
+        path_cache = self._build_path_cache_from_layouts(full_data)
+
 
         chunks_out = []
         chunk_index = 0

@@ -3,11 +3,14 @@ import shutil
 from fastapi import APIRouter, UploadFile, File, HTTPException, Query, Request, Depends
 from typing import List, Optional
 from datetime import datetime
-
 from app.config import Config
-from app.services.document_service import DocumentService
+from app.services.document_service import DocumentService, rebuild_bm25_index
 from app.models.schemas import FileUploadResponse
-from sqlalchemy import select, delete
+from sqlalchemy import select, delete, func
+from app.database import AsyncSessionLocal
+from app.models.orm import Document, Chunk, ChunkTag, Tag
+from uuid import UUID
+from app.utils.logger import logger
 
 router = APIRouter(prefix="/api/documents", tags=["文档管理"])
 
@@ -69,35 +72,72 @@ async def upload_document(
             message=f"文档处理成功，共 {result.get('total_chunks', 0)} 个文本块"
         )
         
+    except HTTPException:
+        raise
     except Exception as e:
-        # 处理失败时清理已保存的文件
+        logger.exception(f"文档处理失败: {file.filename}")
         if os.path.exists(file_path):
             os.remove(file_path)
-        raise HTTPException(status_code=500, detail=f"文档处理失败: {str(e)}")
-
-
+        msg = str(e)
+        if "文档已存在" in msg:
+            raise HTTPException(status_code=409, detail="该文件已上传过，请勿重复上传")
+        raise HTTPException(status_code=500, detail=f"文档处理失败: {msg}")
 @router.get("/list")
 async def list_documents():
-    """获取所有文档列表"""
-    from app.database import AsyncSessionLocal
-    from app.models.orm import Document
     async with AsyncSessionLocal() as db:
-        result = await db.execute(select(Document).order_by(Document.upload_time.desc()))
+        result = await db.execute(
+            select(Document).order_by(Document.upload_time.desc()))
         docs = result.scalars().all()
-        return {
-            "documents": [
-                {
-                    "id": str(doc.id),
-                    "filename": doc.file_name,
-                    "original_name": doc.original_name,
-                    "size": doc.file_size,
-                    "upload_time": doc.upload_time.isoformat() if doc.upload_time else None,
-                    "chunks_count": doc.total_chunks
-                }
-                for doc in docs
-            ],
-            "total": len(docs)
-        }
+
+    return {
+        "documents": [
+            {
+                "id": str(doc.id),
+                "filename": doc.file_name,
+                "original_name": doc.original_name,
+                "chunks_count": doc.total_chunks
+            }
+            for doc in docs
+        ],
+        "total": len(docs)
+    }
+
+
+@router.get("/{doc_id}/chunks")
+async def list_document_chunks(doc_id: UUID, page: int = 1, page_size: int = 200):
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(
+            select(Chunk).where(Chunk.doc_id == doc_id).order_by(Chunk.chunk_index)
+        )
+        chunks = result.scalars().all()
+        chunk_ids = [c.id for c in chunks]
+        tag_result = await db.execute(
+            select(ChunkTag.chunk_id, Tag.name, Tag.id)
+            .join(Tag, ChunkTag.tag_id == Tag.id)
+            .where(ChunkTag.chunk_id.in_(chunk_ids))
+        )
+        tag_map = {}
+        for cid, tname, tid in tag_result.all():
+            tag_map.setdefault(cid, []).append({"name": tname, "id": str(tid)})
+    return {
+        "chunks": [
+            {
+                "id": str(c.id),
+                "chunk_index": c.chunk_index,
+                "content": c.content,
+                "content_preview": c.content[:200] + "..." if len(c.content) > 200 else c.content,
+                "chapter_title": c.chapter_title,
+                "section_title": c.section_title,
+                "clause_title": c.clause_title,
+                "api_type": c.api_type,
+                "breadcrumb": " > ".join(filter(None, [c.chapter_title, c.section_title, c.clause_title])),
+                "tags": tag_map.get(c.id, [])
+            }
+            for c in chunks
+        ],
+        "total": len(chunks)
+    }
+
 
 
 @router.delete("/{filename}")
@@ -108,11 +148,12 @@ async def delete_document(
     """
     删除文档：同时删除磁盘文件、数据库记录、向量存储中的向量
     """
-    file_path = os.path.join(Config.UPLOAD_DIR, filename)
+    # 磁盘文件可能带时间戳前缀，glob 匹配
+    import glob as _glob
+    for _fp in _glob.glob(os.path.join(Config.UPLOAD_DIR, f"*_{filename}")):
+        if os.path.exists(_fp):
+            os.remove(_fp)
     
-    # 先从数据库查找文档信息
-    from app.database import AsyncSessionLocal
-    from app.models.orm import Document
     
     doc_id = None
     async with AsyncSessionLocal() as db:
@@ -123,10 +164,6 @@ async def delete_document(
         if not doc:
             raise HTTPException(status_code=404, detail="文档不存在")
         doc_id = str(doc.id)
-    
-    # 1. 删除磁盘文件（如果存在）
-    if os.path.exists(file_path):
-        os.remove(file_path)
     
     # 2. 通过 DocumentService 删除（数据库记录 + 向量）
     try:
@@ -181,7 +218,7 @@ async def upload_batch(
             with open(file_path, "wb") as buffer:
                 shutil.copyfileobj(file.file, buffer)
             # 批量上传暂不支持指定 source/category，可根据需要扩展
-            result = await document_service.process_document(file_path, file.filename)
+            result = await document_service.process_document(file_path, file.filename, skip_bm25=True)
             
             results.append({
                 "filename": file.filename,
@@ -199,7 +236,9 @@ async def upload_batch(
                 "error": str(e)
             })
             fail_count += 1
-    
+            # 批量上传完成后，统一重建 BM25
+    if success_count > 0:
+        await rebuild_bm25_index()
     return {
         "results": results,
         "summary": {

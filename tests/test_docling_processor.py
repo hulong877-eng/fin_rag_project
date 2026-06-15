@@ -70,7 +70,6 @@ class TestDoclingProcessor:
                 headings_count += 1
         print(f"\n共有 {len(chunks)} 个块，其中 {headings_count} 个包含非空标题层级")
         # 至少应有一个块带有标题信息（取决于文档结构）
-        # 如果文档确实无标题，可改为 assert True 或跳过
 
     async def test_chunk_content_not_empty(self, processor, sample_file):
         """测试所有块的 content 字段非空且长度 >= 10"""

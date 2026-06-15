@@ -76,6 +76,9 @@ class Tag(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name = Column(String(64), unique=True, nullable=False)
 
+    chunk_tags = relationship("ChunkTag", back_populates="tag", cascade="all, delete-orphan")
+    document_tags = relationship("DocumentTag", back_populates="tag", cascade="all, delete-orphan")
+
 
 class DocumentTag(Base):
     """文档级别的标签关联（保留备用）"""
@@ -83,6 +86,8 @@ class DocumentTag(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     doc_id = Column(UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"))
     tag_id = Column(UUID(as_uuid=True), ForeignKey("tags.id", ondelete="CASCADE"))
+
+    tag = relationship("Tag", back_populates="document_tags")
 
 
 class ChunkTag(Base):
@@ -94,7 +99,7 @@ class ChunkTag(Base):
     confidence = Column(Float, default=1.0)   # 自动打标置信度（人工标记为 1.0）
 
     chunk = relationship("Chunk", back_populates="tags")
-    tag = relationship("Tag", backref="chunk_tags")
+    tag = relationship("Tag", back_populates="chunk_tags")
 
     __table_args__ = (
         Index("uq_chunk_tag", "chunk_id", "tag_id", unique=True),
