@@ -260,14 +260,9 @@ curl "http://localhost:8000/api/documents?page=1&page_size=20"
 
 ---
 
-## 📊 RAG 评测
 
-项目内置评测框架，基于 RAGAS 指标评估检索和生成质量：
 
-```bash
-# 运行评测
-python tests/evaluate_rag.py
-```
+
 
 评测指标：
 
